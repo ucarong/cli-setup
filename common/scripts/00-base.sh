@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # common/scripts/00-base.sh - Base directories, APT packages, and Bash integration
+#
+# Official Method: Native Ubuntu/Debian APT packages + user-local dotfiles
+# Last Verified  : 2026-12-12 (Ubuntu 26.04.1 LTS)
 # ==============================================================================
 
 set -euo pipefail
@@ -35,6 +38,18 @@ main() {
       apt_install "${pkgs[@]}"
     else
       log_warn "apt-get not found; skipping APT package installation."
+    fi
+  fi
+
+  # Debian/Ubuntu installs fd-find as 'fdfind'; expose 'fd' in ~/.local/bin if missing
+  if command -v fdfind >/dev/null 2>&1 && ! command -v fd >/dev/null 2>&1; then
+    local fdfind_bin
+    fdfind_bin="$(command -v fdfind)"
+    if [[ "$CLI_SETUP_DRY_RUN" == "1" ]]; then
+      log_info "[dry-run] Would link $HOME/.local/bin/fd -> $fdfind_bin"
+    else
+      ln -sf "$fdfind_bin" "$HOME/.local/bin/fd"
+      log_ok "Linked fd -> $fdfind_bin"
     fi
   fi
 

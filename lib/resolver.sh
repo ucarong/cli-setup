@@ -184,11 +184,15 @@ resolve_apt_packages() {
       pkg="$(trim_line "${line:1}")"
       case "$op" in
         +)
-          [[ -n "$pkg" ]] && pkgs+=("$pkg")
-          removed["$pkg"]=0
+          if [[ -n "$pkg" ]]; then
+            pkgs+=("$pkg")
+            removed["$pkg"]=0
+          fi
           ;;
         -)
-          [[ -n "$pkg" ]] && removed["$pkg"]=1
+          if [[ -n "$pkg" ]]; then
+            removed["$pkg"]=1
+          fi
           ;;
         *)
           pkgs+=("$line")

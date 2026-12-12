@@ -181,6 +181,18 @@ ensure_local_bin_in_path() {
     *) export PATH="$local_bin:$PATH" ;;
   esac
 
+  local extra_bin
+  for extra_bin in \
+    "$HOME/.cargo/bin" \
+    "$HOME/.atuin/bin" \
+    "$HOME/development/flutter/bin" \
+    "$HOME/Android/Sdk/cmdline-tools/latest/bin" \
+    "$HOME/Android/Sdk/platform-tools"; do
+    if [[ -d "$extra_bin" ]] && [[ ":$PATH:" != *":$extra_bin:"* ]]; then
+      export PATH="$extra_bin:$PATH"
+    fi
+  done
+
   local bashrc="$HOME/.bashrc"
   local marker="# cli-setup: local bin PATH"
   if [[ "$CLI_SETUP_DRY_RUN" == "1" ]]; then

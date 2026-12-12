@@ -72,11 +72,20 @@ main() {
   platform="$(detect_platform)"
   arch="$(detect_arch)"
 
-  # Remember caller's original PATH before adding ~/.local/bin for tool checks
+  # Remember caller's original PATH before adding user-local tool bins for checks
   local orig_path="$PATH"
-  if [[ -d "$HOME/.local/bin" ]] && [[ ":$PATH:" != *":$HOME/.local/bin:"* ]]; then
-    export PATH="$HOME/.local/bin:$PATH"
-  fi
+  local _bin_dir
+  for _bin_dir in \
+    "$HOME/.local/bin" \
+    "$HOME/.cargo/bin" \
+    "$HOME/.atuin/bin" \
+    "$HOME/development/flutter/bin" \
+    "$HOME/Android/Sdk/cmdline-tools/latest/bin" \
+    "$HOME/Android/Sdk/platform-tools"; do
+    if [[ -d "$_bin_dir" ]] && [[ ":$PATH:" != *":$_bin_dir:"* ]]; then
+      export PATH="$_bin_dir:$PATH"
+    fi
+  done
 
   resolve_plan "$platform"
 

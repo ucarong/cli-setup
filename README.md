@@ -51,22 +51,26 @@ cli-setup/
 │   │   ├── tools.conf      # 공통 도구 목록 (설치 순서 및 검증 명령)
 │   │   └── apt-base.txt    # 공통 기본 APT 패키지 (git, curl, jq, rg, fd, xz 등)
 │   ├── scripts/
-│   │   ├── 00-base.sh      # 기본 디렉터리, APT 패키지, Bash 통합 설정
-│   │   ├── 10-gh.sh        # GitHub CLI (gh)
-│   │   ├── 15-agy.sh       # Google Antigravity CLI (agy)
-│   │   ├── 20-nushell.sh   # Nushell (nu) + config.nu / env.nu
-│   │   ├── 30-zellij.sh    # Zellij + config.kdl + zellij-smart
-│   │   ├── 40-helix.sh     # Helix (hx) + runtime
-│   │   ├── 50-yazi.sh      # Yazi (yazi, ya)
-│   │   ├── 55-skim.sh      # Skim (sk)
-│   │   ├── 60-zoxide.sh    # Zoxide + ~/.zoxide.nu (Bash/Nu 공유 DB)
-│   │   └── 65-atuin.sh     # Atuin + ~/.atuin/init.nu (Bash/Nu Ctrl+R)
+│   │   ├── 00-base.sh      # 기본 디렉터리, APT 패키지, fd 링크, Bash 통합 설정
+│   │   ├── 10-gh.sh        # GitHub CLI (gh) - 공식 APT 저장소
+│   │   ├── 15-agy.sh       # Google Antigravity CLI (agy) - 공식 설치 스크립트
+│   │   ├── 16-codex.sh     # OpenAI Codex CLI (codex) - 공식 독립 설치 스크립트
+│   │   ├── 17-chatgpt.sh   # ChatGPT Desktop GUI - 공식 .deb (WSL/Cortex 제외)
+│   │   ├── 20-rust.sh      # Rust (rustup, rustc, cargo) + build-essential
+│   │   ├── 25-flutter.sh   # Flutter SDK + Linux Desktop + Web(Chrome) + Android SDK (Cortex 제외)
+│   │   ├── 30-helix.sh     # Helix (hx) - 공식 Pre-built 바이너리 + runtime
+│   │   ├── 35-zoxide.sh    # Zoxide - 공식 설치 스크립트 + ~/.zoxide.nu (yazi 이전 설치)
+│   │   ├── 40-skim.sh      # Skim (sk) - 공식 APT 저장소
+│   │   ├── 45-yazi.sh      # Yazi (yazi, ya) - 공식 APT 저장소 + 미리보기 패키지 5종
+│   │   ├── 50-atuin.sh     # Atuin - 공식 인스톨러 + ~/.atuin/init.nu (Bash/Nu Ctrl+R)
+│   │   ├── 55-nushell.sh   # Nushell (nu) - 공식 APT 저장소 + config.nu / env.nu
+│   │   └── 60-zellij.sh    # Zellij - 공식 릴리스 바이너리 + config.kdl + zellij-smart
 │   └── dotfiles/
 │       ├── bash/           # cli-setup.bashrc (PATH, EDITOR=hx, zoxide, atuin, zellij-smart)
 │       ├── nushell/        # config.nu, env.nu
 │       └── zellij/         # config.kdl, zellij-smart
 ├── platforms/              # [.dts] 플랫폼별 Override
-│   ├── ubuntu/             # PC Ubuntu Override
+│   ├── ubuntu/             # PC Ubuntu Override (70-korean-input.sh: 영어 홈 폴더 + ibus-hangul)
 │   ├── wsl/                # WSL Override
 │   └── cortex/             # Android Cortex Override (동적 HOME 경로 정규화 포함)
 ├── docs/
@@ -98,9 +102,11 @@ bash install.sh --plan
 # 4. 전체 설치 및 자동 검증
 bash install.sh
 
-# 5. PATH 및 셸 설정 반영 + 기기별 최초 로그인 (인증 정보는 Git에 저장하지 않음)
+# 5. PATH 및 셸 설정 반영 + 기기별 최초 로그인 및 Atuin 동기화 (인증 정보는 Git에 저장하지 않음)
 source ~/.bashrc
 gh auth login
+codex login                       # SSH 환경에서는: codex login --device-auth
+atuin login -u <사용자명> && atuin sync   # 기존 히스토리 동기화 (자체 서버는 ~/.config/atuin/config.toml의 sync_address 설정)
 agy
 ```
 
@@ -124,18 +130,23 @@ bash verify.sh --markdown
 
 ## 기본 포함 도구 및 연동 설정
 
-| 도구 | 설치 방식 (`amd64` / `arm64`) | 적용되는 주요 설정 |
+| 도구 | 설치 방식 (`amd64` / `arm64`, 공식 권장 기준) | 적용되는 주요 설정 |
 | :--- | :--- | :--- |
-| **`base`** | APT (`git`, `curl`, `jq`, `ripgrep`, `fd-find`, `file`, `xz-utils` 등) | `~/.config/cli-setup/bashrc` 연결, `EDITOR`/`VISUAL`/`GIT_EDITOR="hx"` |
+| **`base`** | APT (`git`, `curl`, `jq`, `ripgrep`, `fd-find`, `file`, `xz-utils` 등) | `~/.local/bin/fd` 링크, `~/.config/cli-setup/bashrc` 연결, `EDITOR`/`VISUAL`/`GIT_EDITOR="hx"` |
 | **`gh`** | GitHub 공식 APT 저장소 | 최신 안정 버전 (`GH_VERSION` 롤백 지원) |
 | **`agy`** | 공식 설치 스크립트 (`~/.local/bin/agy`) | `~/.local/bin` `PATH` 자동 등록 |
-| **`nushell`** | GitHub Releases (`~/.local/bin/nu`) | `buffer_editor="hx"`, `PATH`, Zoxide/Atuin 연동, Cortex 동적 `HOME` 정규화 |
-| **`zellij`** | GitHub Releases musl (`~/.local/bin/zellij`) | `unlock-first` + `locked` 모드, `scrollback_editor="hx"`, `zellij-smart` 자동 연결 |
-| **`helix`** | GitHub Releases (`~/.local/bin/hx`) | `~/.config/helix/runtime` 자동 동기화 |
-| **`yazi`** | GitHub Releases (`yazi`, `ya`, `YAZI_USE_APT=1` 지원) | `file`/`ripgrep`/`fd-find` 기본 패키지 포함 |
-| **`skim`** | GitHub Releases (`sk`, `SKIM_USE_APT=1` 지원) | 퍼지 검색 도구 |
-| **`zoxide`** | GitHub Releases (`~/.local/bin/zoxide`) | Bash/Nushell 공유 DB(`~/.local/share/zoxide`), `~/.zoxide.nu` 자동 생성 |
-| **`atuin`** | GitHub Releases (`~/.local/bin/atuin`) | Bash `eval` + Nushell `~/.atuin/init.nu` (`Ctrl+R`) 자동 생성 |
+| **`codex`** | OpenAI 공식 독립 설치 스크립트 (`~/.local/bin/codex`) | Node.js 불필요 (`amd64`/`arm64` 지원) |
+| **`chatgpt`** | OpenAI 공식 Linux `.deb` (자동 APT 저장소 등록) | ChatGPT Desktop GUI *(WSL/Cortex에서는 `disable`)* |
+| **`rust`** | 공식 `rustup` (`https://sh.rustup.rs`) + `build-essential` | 최신 `stable` 툴체인 (`rustc`, `cargo`, `rustfmt`, `clippy`) |
+| **`flutter`** | 공식 안정 릴리스 (`~/development/flutter`) + Chrome + Android SDK + Linux 툴체인 | `flutter doctor` 전 항목(Linux/Web/Android) 자동 구성 *(Cortex에서는 `disable`)* |
+| **`helix`** | 공식 Pre-built `.tar.xz` (`~/.local/bin/hx`) | `~/.config/helix/runtime` 자동 동기화 |
+| **`zoxide`** | 공식 설치 스크립트 (`~/.local/bin/zoxide`) | Bash/Nushell 공유 DB(`~/.local/share/zoxide`), `~/.zoxide.nu` 자동 생성 (`yazi` 이전 설치) |
+| **`skim`** | Skim 공식 APT 저장소 (`skim-rs.github.io/skim/apt`) | 최신 `sk` 퍼지 검색 도구 |
+| **`yazi`** | Yazi 공식 APT 저장소 (`yazi-rs.github.io/builds`) | `yazi`/`ya` + 공식 미리보기 패키지(`ffmpeg`, `7zip`, `poppler-utils`, `imagemagick`, `resvg`) |
+| **`atuin`** | 공식 인스톨러 (`~/.atuin/bin/atuin`) | Bash `eval` + Nushell `~/.atuin/init.nu` (`Ctrl+R`) 자동 생성 |
+| **`nushell`** | Nushell 공식 APT 저장소 (`apt.fury.io/nushell`) | `buffer_editor="hx"`, `PATH`, Zoxide/Atuin 연동, 공식 플러그인 자동 등록 |
+| **`zellij`** | 공식 Pre-built 바이너리 (`~/.local/bin/zellij`) | `unlock-first` + `locked` 모드, `scrollback_editor="hx"`, `zellij-smart` 자동 연결 |
+| **`korean-input`** | *(Ubuntu 전용 `append`)* APT `ibus-hangul` + `ko_KR.UTF-8` + GNOME `gsettings` | 영어 UI·홈 폴더 유지 + 한영키(오른쪽 Alt)/한자키(오른쪽 Ctrl) 매핑 |
 
 > 모든 스크립트와 설정은 `$HOME` / `$env.HOME`을 동적으로 사용하므로, Cortex의 변경된 사용자(`root` → `cortex`)와 변경된 `HOME` 경로, Ubuntu 24.04/26.04, WSL 모두에서 경로 충돌 없이 동작합니다.
 
@@ -144,7 +155,7 @@ bash verify.sh --markdown
 ## 운영 및 유지보수 원칙
 
 1. **최신 버전 우선 + 최신 기준 업데이트**: 버전을 고정하지 않고 최신 안정 버전을 설치합니다. 최신 버전에서 호환성 문제가 생기면 버전을 묶어두기보다 최신 버전에 맞게 스크립트/설정을 수정해 GitHub에 Push합니다. *(긴급 복구가 필요할 때만 `<TOOL>_VERSION=...`으로 임시 버전 지정 가능)*
-2. **실제 설치 버전 기록**: 설치 시 `~/.local/state/cli-setup/installed-versions.tsv`에 버전이 자동 기록되며, 테스트 결과는 [docs/compatibility.md](docs/compatibility.md)에 남겨 Cortex/OS 업데이트 시 원인 추적을 쉽게 합니다.
+2. **실제 설치 버전 및 실행 로그 기록**: 설치 시 `~/.local/state/cli-setup/installed-versions.tsv`에 버전이 자동 기록되고, 전체 실행 로그는 `~/.local/state/cli-setup/logs/latest.log`에 저장됩니다. 테스트 결과는 [docs/compatibility.md](docs/compatibility.md)에 남겨 OS/Cortex 업데이트 시 원인 추적을 쉽게 합니다. 각 설치 스크립트 상단에는 공식 권장 방식 검증 날짜(`Last Verified`)를 명시합니다.
 3. **멱등성 및 안전성**: `install.sh`는 여러 번 실행해도 안전하며, 기존 사용자 설정 파일을 덮어쓰기 전에 `~/.cli-setup-backups/<timestamp>/`에 자동 백업합니다.
 4. **인증 정보 분리**: SSH 개인키, GitHub/NAS 인증 정보, LLM API Key, Atuin 히스토리, 에이전트 대화 기록·토큰은 절대 저장소에 포함하지 않고 기기별로 별도 관리합니다.
 

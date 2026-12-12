@@ -3,7 +3,7 @@
 # install.sh - Main entrypoint for cli-setup
 #
 # Resolves Common + Platform Override configuration BEFORE installing anything,
-# then runs each enabled modular installer idempotently.
+# then runs each enabled modular installer idempotently with full run logging.
 # ==============================================================================
 
 set -euo pipefail
@@ -39,7 +39,137 @@ Examples:
 EOF
 }
 
+print_next_steps() {
+  local platform="$1"
+  local log_file="$2"
+  shift 2
+  local -a executed_tools=("$@")
+  local -a steps=()
+
+  steps+=("source ~/.bashrc   # Apply updated PATH and shell integration to current shell")
+
+  if _contains_in_array "gh" ${executed_tools[@]+"${executed_tools[@]}"} \
+    || command -v gh >/dev/null 2>&1; then
+    if command -v gh >/dev/null 2>&1 && ! gh auth status >/dev/null 2>&1; then
+      steps+=("gh auth login      # Authenticate GitHub CLI (also avoids GitHub API rate limits)")
+    fi
+  fi
+
+  if _contains_in_array "atuin" ${executed_tools[@]+"${executed_tools[@]}"} \
+    || command -v atuin >/dev/null 2>&1; then
+    steps+=("atuin login -u <user> && atuin sync   # Sync history with Atuin server (optional: 'atuin import auto'; self-hosted: set sync_address in ~/.config/atuin/config.toml)")
+  fi
+
+  if _contains_in_array "flutter" ${executed_tools[@]+"${executed_tools[@]}"}; then
+    steps+=("flutter doctor                        # Verify Flutter SDK, Android, Web (Chrome), and Linux toolchains")
+  fi
+
+  if _contains_in_array "codex" ${executed_tools[@]+"${executed_tools[@]}"} \
+    || command -v codex >/dev/null 2>&1; then
+    if [[ ! -f "$HOME/.codex/auth.json" ]]; then
+      steps+=("codex login                           # Authenticate OpenAI Codex CLI (SSH: 'codex login --device-auth')")
+    fi
+  fi
+
+  if [[ "$platform" == "ubuntu" ]] \
+    && _contains_in_array "korean-input" ${executed_tools[@]+"${executed_tools[@]}"}; then
+    steps+=("Log out & log back in (or reboot) once if Hangul key does not trigger immediately in desktop session")
+  fi
+
+  log_section "Next Steps (Manual Follow-up)"
+  local idx=1
+  local item
+  for item in "${steps[@]}"; do
+    printf "  %d. %s\n" "$idx" "$item"
+    idx=$((idx + 1))
+  done
+
+  if [[ -n "$log_file" ]]; then
+    printf "\n  Log file : %s\n" "$log_file"
+    printf "  Latest   : %s/logs/latest.log\n" "$CLI_SETUP_STATE_DIR"
+  fi
+}
+
+run_install_pipeline() {
+  local platform="$1"
+  local only_tool="$2"
+  local skip_verify="$3"
+  local log_file="$4"
+
+  # 1. Merge Common + Platform Override BEFORE running any install step
+  resolve_plan "$platform"
+  print_resolved_plan "$platform"
+
+  # 2. Build final execution list (all resolved tools, or a single --only target)
+  local -a run_list=()
+  if [[ -n "$only_tool" ]]; then
+    if _contains_in_array "$only_tool" ${DISABLED_TOOLS[@]+"${DISABLED_TOOLS[@]}"}; then
+      die "Tool '$only_tool' is disabled on platform '$platform' (see platforms/$platform/profile.conf)."
+    fi
+    if ! _contains_in_array "$only_tool" ${RESOLVED_TOOLS[@]+"${RESOLVED_TOOLS[@]}"}; then
+      die "Unknown tool '$only_tool'. Run 'bash install.sh --plan' to list available tools."
+    fi
+    run_list+=("$only_tool")
+  else
+    run_list=(${RESOLVED_TOOLS[@]+"${RESOLVED_TOOLS[@]}"})
+  fi
+
+  # Export merged APT package list for 00-base.sh
+  export CLI_SETUP_APT_PACKAGES="${RESOLVED_APT_PACKAGES[*]:-}"
+
+  # 3. Execute each resolved installer with step-level status tracking
+  local tool script_path ver_cmd detected_ver rc
+  for tool in ${run_list[@]+"${run_list[@]}"}; do
+    script_path="${RESOLVED_TOOL_SCRIPT[$tool]:-}"
+    [[ -f "$script_path" ]] || die "Installer script not found for '$tool': $script_path"
+
+    log_section "Installing: $tool (policy: ${RESOLVED_TOOL_POLICY[$tool]})"
+    log_info "[STEP START] tool=$tool script=${script_path#"$CLI_SETUP_ROOT/"} time=$(date '+%Y-%m-%d %H:%M:%S')"
+
+    rc=0
+    bash "$script_path" || rc=$?
+    if [[ "$rc" -ne 0 ]]; then
+      log_err "[STEP FAIL] tool=$tool script=${script_path#"$CLI_SETUP_ROOT/"} exit_code=$rc"
+      log_err "Inspect full log at: $log_file"
+      return "$rc"
+    fi
+    log_ok "[STEP OK] tool=$tool"
+
+    # Record installed version if version command is declared
+    ver_cmd="${RESOLVED_TOOL_VERSION_CMD[$tool]:-}"
+    if [[ -n "$ver_cmd" ]]; then
+      ensure_local_bin_in_path
+      detected_ver="$(eval "$ver_cmd" 2>/dev/null | sed -n '1p' || true)"
+      if [[ -n "$detected_ver" ]]; then
+        record_installed_version "$tool" "$detected_ver" "$platform"
+        log_ok "Recorded version for $tool: $detected_ver"
+      fi
+    fi
+  done
+
+  # 4. Run post-install verification
+  if [[ "$skip_verify" == "0" ]]; then
+    printf "\n"
+    rc=0
+    if [[ -n "$only_tool" ]]; then
+      bash "$CLI_SETUP_ROOT/verify.sh" --platform "$platform" --only "$only_tool" || rc=$?
+    else
+      bash "$CLI_SETUP_ROOT/verify.sh" --platform "$platform" || rc=$?
+    fi
+    if [[ "$rc" -ne 0 ]]; then
+      log_err "[VERIFY FAIL] verify.sh exited with code $rc"
+      log_err "Inspect full log at: $log_file"
+      return "$rc"
+    fi
+  fi
+
+  printf "\n"
+  log_ok "cli-setup completed for platform '$platform'."
+  print_next_steps "$platform" "$log_file" ${run_list[@]+"${run_list[@]}"}
+}
+
 main() {
+  local orig_args="$*"
   local platform_override=""
   local only_tool=""
   local plan_only=0
@@ -100,66 +230,49 @@ main() {
   platform="$(detect_platform)"
   export CLI_SETUP_PLATFORM="$platform"
 
-  # 1. Merge Common + Platform Override BEFORE running any install step
-  resolve_plan "$platform"
-  print_resolved_plan "$platform"
-
   if [[ "$plan_only" == "1" ]]; then
+    resolve_plan "$platform"
+    print_resolved_plan "$platform"
     printf "\n"
     log_ok "Plan preview complete. No changes were made."
     exit 0
   fi
 
-  # 2. Build final execution list (all resolved tools, or a single --only target)
-  local -a run_list=()
+  # Authenticate sudo once up front and keep it alive during long downloads
+  _CLI_SETUP_SUDO_KEEPALIVE_PID=""
+  if [[ "${EUID:-$(id -u)}" -ne 0 ]] && command -v sudo >/dev/null 2>&1; then
+    log_info "Authenticating sudo once for this session..."
+    sudo -v
+    (
+      while true; do
+        sleep 50
+        sudo -n true 2>/dev/null || exit 0
+      done
+    ) </dev/null >/dev/null 2>&1 &
+    _CLI_SETUP_SUDO_KEEPALIVE_PID=$!
+    trap '[[ -n "${_CLI_SETUP_SUDO_KEEPALIVE_PID:-}" ]] && kill "$_CLI_SETUP_SUDO_KEEPALIVE_PID" 2>/dev/null || true' EXIT
+  fi
+
+  local log_dir="$CLI_SETUP_STATE_DIR/logs"
+  mkdir -p "$log_dir"
+  local log_suffix=""
   if [[ -n "$only_tool" ]]; then
-    if _contains_in_array "$only_tool" ${DISABLED_TOOLS[@]+"${DISABLED_TOOLS[@]}"}; then
-      die "Tool '$only_tool' is disabled on platform '$platform' (see platforms/$platform/profile.conf)."
-    fi
-    if ! _contains_in_array "$only_tool" ${RESOLVED_TOOLS[@]+"${RESOLVED_TOOLS[@]}"}; then
-      die "Unknown tool '$only_tool'. Run 'bash install.sh --plan' to list available tools."
-    fi
-    run_list+=("$only_tool")
-  else
-    run_list=(${RESOLVED_TOOLS[@]+"${RESOLVED_TOOLS[@]}"})
+    log_suffix="-${only_tool}"
   fi
+  local log_file="$log_dir/install-${CLI_SETUP_RUN_TIMESTAMP}${log_suffix}.log"
+  ln -sfn "$log_file" "$log_dir/latest.log"
+  export CLI_SETUP_LOG_FILE="$log_file"
 
-  # Export merged APT package list for 00-base.sh
-  export CLI_SETUP_APT_PACKAGES="${RESOLVED_APT_PACKAGES[*]:-}"
+  {
+    printf "=== cli-setup run log ===\n"
+    printf "Timestamp : %s\n" "$(date '+%Y-%m-%d %H:%M:%S %Z')"
+    printf "Platform  : %s\n" "$platform"
+    printf "Args      : %s\n" "${orig_args:-<none>}"
+    printf "Log file  : %s\n" "$log_file"
+    printf "=========================\n"
+  } > "$log_file"
 
-  # 3. Execute each resolved installer
-  local tool script_path ver_cmd detected_ver
-  for tool in ${run_list[@]+"${run_list[@]}"}; do
-    script_path="${RESOLVED_TOOL_SCRIPT[$tool]:-}"
-    [[ -f "$script_path" ]] || die "Installer script not found for '$tool': $script_path"
-
-    log_section "Installing: $tool (policy: ${RESOLVED_TOOL_POLICY[$tool]})"
-    bash "$script_path"
-
-    # Record installed version if version command is declared
-    ver_cmd="${RESOLVED_TOOL_VERSION_CMD[$tool]:-}"
-    if [[ -n "$ver_cmd" ]]; then
-      ensure_local_bin_in_path
-      detected_ver="$(eval "$ver_cmd" 2>/dev/null | sed -n '1p' || true)"
-      if [[ -n "$detected_ver" ]]; then
-        record_installed_version "$tool" "$detected_ver" "$platform"
-        log_ok "Recorded version for $tool: $detected_ver"
-      fi
-    fi
-  done
-
-  # 4. Run post-install verification
-  if [[ "$skip_verify" == "0" ]]; then
-    printf "\n"
-    if [[ -n "$only_tool" ]]; then
-      bash "$CLI_SETUP_ROOT/verify.sh" --platform "$platform" --only "$only_tool"
-    else
-      bash "$CLI_SETUP_ROOT/verify.sh" --platform "$platform"
-    fi
-  fi
-
-  printf "\n"
-  log_ok "cli-setup completed for platform '$platform'."
+  run_install_pipeline "$platform" "$only_tool" "$skip_verify" "$log_file" 2>&1 | tee -a "$log_file"
 }
 
 main "$@"

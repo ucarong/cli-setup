@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# common/scripts/40-helix.sh - Install Helix editor (hx) & runtime files
+# common/scripts/30-helix.sh - Install Helix editor (hx) & runtime files
 #
-# Installs latest stable Helix binary to ~/.local/bin/hx and its runtime
-# directory to ~/.config/helix/runtime.
+# Official Guide : https://docs.helix-editor.com/install.html#pre-built-binaries
+# Official Method: Official Pre-built binary archive (.tar.xz) from GitHub Releases
+#                  (~/.local/bin/hx + ~/.config/helix/runtime; unified amd64/arm64)
+# Last Verified  : 2026-12-12 (Ubuntu 26.04.1 LTS, helix 25.07.1)
 #
 # Optional version pin:
 #   HELIX_VERSION=25.07.1 bash install.sh --only helix --force
@@ -24,7 +26,7 @@ install_helix_release() {
 
   asset_url="$(github_release_asset_url "helix-editor/helix" "^helix-.*-${rust_arch}-linux\\.tar\\.xz$" "$tag")"
 
-  log_info "Downloading Helix ($rust_arch) from: $asset_url"
+  log_info "Downloading official Helix archive ($rust_arch) from: $asset_url"
   if [[ "$CLI_SETUP_DRY_RUN" == "1" ]]; then
     log_info "[dry-run] Would extract hx -> $HOME/.local/bin/hx and runtime -> $HOME/.config/helix/runtime"
     return 0

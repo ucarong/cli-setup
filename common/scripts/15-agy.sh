@@ -2,6 +2,10 @@
 # ==============================================================================
 # common/scripts/15-agy.sh - Install Google Antigravity CLI (agy)
 #
+# Official Guide : https://antigravity.google/cli/install.sh
+# Official Method: Official Antigravity CLI installer script
+# Last Verified  : 2026-12-12 (Ubuntu 26.04.1 LTS, agy 1.5.30)
+#
 # Installs the official user-space binary (~/.local/bin/agy) without sudo
 # and ensures ~/.local/bin is registered in PATH.
 # ==============================================================================

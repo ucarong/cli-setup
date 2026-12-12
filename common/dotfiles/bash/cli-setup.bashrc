@@ -10,7 +10,19 @@ if [ -f "$HOME/.cargo/env" ]; then
   . "$HOME/.cargo/env"
 fi
 
-for _cli_bin in "$HOME/.local/bin" "$HOME/.cargo/bin" "$HOME/.atuin/bin"; do
+# Android SDK environment (when installed)
+if [ -d "$HOME/Android/Sdk" ]; then
+  export ANDROID_HOME="$HOME/Android/Sdk"
+  export ANDROID_SDK_ROOT="$HOME/Android/Sdk"
+fi
+
+for _cli_bin in \
+  "$HOME/.local/bin" \
+  "$HOME/.cargo/bin" \
+  "$HOME/.atuin/bin" \
+  "$HOME/development/flutter/bin" \
+  "$HOME/Android/Sdk/cmdline-tools/latest/bin" \
+  "$HOME/Android/Sdk/platform-tools"; do
   if [ -d "$_cli_bin" ] && [[ ":$PATH:" != *":$_cli_bin:"* ]]; then
     export PATH="$_cli_bin:$PATH"
   fi

@@ -2,6 +2,10 @@
 # ==============================================================================
 # common/scripts/10-gh.sh - Install GitHub CLI (gh)
 #
+# Official Guide : https://github.com/cli/cli/blob/trunk/docs/install_linux.md
+# Official Method: Official GitHub CLI APT repository (https://cli.github.com/packages)
+# Last Verified  : 2026-12-12 (Ubuntu 26.04.1 LTS, gh 2.107.0)
+#
 # Installs latest stable 'gh' from the official GitHub CLI APT repository
 # (supports amd64 and arm64 automatically via dpkg --print-architecture).
 #
