@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+
+# Smart Zellij session manager (managed by cli-setup)
+# Priority: Detached -> Exited -> New
+
+set -u
+
+# Prevent nested Zellij
+if [[ -n "${ZELLIJ:-}" ]]; then
+    echo "[INFO] Already inside Zellij"
+    exit 0
+fi
+
+# Read available sessions
+sessions=$(zellij list-sessions --no-formatting --reverse 2>&1)
+status=$?
+
+if (( status != 0 )); then
+    if [[ "$sessions" == *"No active zellij sessions found"* ]] ||
+       [[ "$sessions" == *"No sessions found"* ]]; then
+        exec zellij
+    fi
+
+    echo "[ERROR] $sessions" >&2
+    exit 1
+fi
+
+detached=""
+exited=""
+inspection_failed=0
+
+# Inspect sessions only.
+# Never attach inside this loop!
+while IFS= read -r line; do
+    [[ "$line" == *" [Created "* ]] || continue
+
+    name="${line%% \[Created *}"
+    [[ -n "$name" ]] || continue
+
+    if [[ "$line" == *"EXITED"* ]]; then
+        [[ -z "$exited" ]] && exited="$name"
+        continue
+    fi
+
+    if ! clients=$(zellij --session "$name" action list-clients 2>&1); then
+        echo "[WARN] Cannot inspect $name: $clients" >&2
+        inspection_failed=1
+        continue
+    fi
+
+    if ! grep -Eq '^[[:space:]]*[0-9]+[[:space:]]' <<< "$clients"; then
+        detached="$name"
+        break
+    fi
+
+done <<< "$sessions"
+
+# At this point, original terminal stdin is restored.
+
+if [[ -n "$detached" ]]; then
+    echo "[ATTACH] $detached"
+    exec zellij attach "$detached"
+fi
+
+if (( inspection_failed != 0 )); then
+    echo "[ERROR] Session status inspection failed" >&2
+    exit 1
+fi
+
+if [[ -n "$exited" ]]; then
+    echo "[RESURRECT] $exited"
+    exec zellij attach "$exited"
+fi
+
+echo "[NEW] Creating Zellij session"
+exec zellij

@@ -1,0 +1,53 @@
+# ==============================================================================
+# cli-setup .gitignore
+# Security-first: never commit credentials, private keys, histories, or backups.
+# ==============================================================================
+
+# --- Secrets, keys, and authentication ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.age
+*.gpg
+id_rsa
+id_rsa.*
+id_ed25519
+id_ed25519.*
+*secret*
+*token*
+*credential*
+auth.json
+credentials.json
+secrets.*
+
+# --- Agent & CLI private state / histories ---
+.gemini/
+.codex/
+.opencode/
+*history*
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# --- Local runtime state & backups ---
+.cli-setup-state/
+.backups/
+*.bak
+*.backup
+*.orig
+*.log
+
+# --- OS & editor artifacts ---
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.vscode/
+.idea/

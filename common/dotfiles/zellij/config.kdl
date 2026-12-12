@@ -1,0 +1,12 @@
+// ==============================================================================
+// common/dotfiles/zellij/config.kdl
+// Managed by cli-setup - minimal override on top of Zellij built-in defaults
+// so it stays compatible across latest Zellij upgrades.
+// ==============================================================================
+
+keybinds preset="unlock-first" {
+}
+
+default_mode "locked"
+default_shell "/bin/bash"
+scrollback_editor "hx"

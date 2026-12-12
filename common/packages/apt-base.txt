@@ -1,0 +1,18 @@
+# ==============================================================================
+# common/packages/apt-base.txt
+# Base APT packages installed on Ubuntu / WSL / Cortex before tool scripts run.
+# Platforms can add (+pkg) or exclude (-pkg) packages in:
+#   platforms/<platform>/packages.conf
+# ==============================================================================
+
+ca-certificates
+curl
+fd-find
+file
+git
+gnupg
+jq
+ripgrep
+tar
+unzip
+xz-utils
