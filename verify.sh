@@ -19,7 +19,8 @@ Usage: bash verify.sh [OPTIONS]
 
 Options:
   --platform <name>   Override auto-detected platform (ubuntu | wsl | cortex)
-  --only <tool>       Verify only a single tool
+  --only <tool>       Verify only a single tool (including optional tools)
+  --with <tools>      Also verify comma-separated optional tools (e.g., --with wol)
   --markdown          Print a Markdown table suitable for docs/compatibility.md
   -h, --help          Show this help message
 EOF
@@ -28,6 +29,7 @@ EOF
 main() {
   local platform_override=""
   local only_tool=""
+  local with_tools_csv=""
   local markdown_mode=0
 
   while [[ "$#" -gt 0 ]]; do
@@ -48,6 +50,15 @@ main() {
         ;;
       --only=*)
         only_tool="${1#*=}"
+        shift
+        ;;
+      --with)
+        [[ "$#" -ge 2 ]] || die "--with requires a tool name"
+        with_tools_csv="${with_tools_csv:+$with_tools_csv,}$2"
+        shift 2
+        ;;
+      --with=*)
+        with_tools_csv="${with_tools_csv:+$with_tools_csv,}${1#*=}"
         shift
         ;;
       --markdown)
@@ -91,12 +102,25 @@ main() {
 
   local -a check_list=()
   if [[ -n "$only_tool" ]]; then
-    if ! _contains_in_array "$only_tool" ${RESOLVED_TOOLS[@]+"${RESOLVED_TOOLS[@]}"}; then
-      die "Tool '$only_tool' is not in the active plan for '$platform'."
+    if ! _contains_in_array "$only_tool" ${RESOLVED_TOOLS[@]+"${RESOLVED_TOOLS[@]}"} \
+      && ! _contains_in_array "$only_tool" ${OPTIONAL_TOOLS[@]+"${OPTIONAL_TOOLS[@]}"}; then
+      die "Tool '$only_tool' is not in the active or optional plan for '$platform'."
     fi
     check_list+=("$only_tool")
   else
     check_list=(${RESOLVED_TOOLS[@]+"${RESOLVED_TOOLS[@]}"})
+    if [[ -n "$with_tools_csv" ]]; then
+      local -a extra_with=()
+      local w
+      IFS=',' read -r -a extra_with <<< "$with_tools_csv"
+      for w in ${extra_with[@]+"${extra_with[@]}"}; do
+        [[ -z "$w" ]] && continue
+        if _contains_in_array "$w" ${OPTIONAL_TOOLS[@]+"${OPTIONAL_TOOLS[@]}"} \
+          && ! _contains_in_array "$w" ${check_list[@]+"${check_list[@]}"}; then
+          check_list+=("$w")
+        fi
+      done
+    fi
   fi
 
   local passed=0

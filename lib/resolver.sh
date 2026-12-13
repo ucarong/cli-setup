@@ -21,6 +21,7 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/core.sh"
 # Resolved outputs populated by resolve_plan <platform>
 RESOLVED_TOOLS=()
 DISABLED_TOOLS=()
+OPTIONAL_TOOLS=()
 RESOLVED_APT_PACKAGES=()
 
 declare -A RESOLVED_TOOL_SCRIPT=()
@@ -46,6 +47,7 @@ resolve_plan() {
 
   RESOLVED_TOOLS=()
   DISABLED_TOOLS=()
+  OPTIONAL_TOOLS=()
   RESOLVED_APT_PACKAGES=()
   RESOLVED_TOOL_SCRIPT=()
   RESOLVED_TOOL_POLICY=()
@@ -82,11 +84,13 @@ resolve_plan() {
 
   # --- Phase 2: Merge Platform Overrides BEFORE execution (like .dts) ---
   # Format in platforms/<platform>/profile.conf:
-  #   inherit|<tool_id>
-  #   disable|<tool_id>
-  #   override|<tool_id>|<script_rel_path>|[check_cmd]|[version_cmd]
-  #   append|<tool_id>|<script_rel_path>|<check_cmd>|<version_cmd>
+  #   inherit  | <tool_id>
+  #   disable  | <tool_id>
+  #   override | <tool_id> | <script_rel_path> | [check_cmd] | [version_cmd]
+  #   append   | <tool_id> | <script_rel_path> | <check_cmd> | <version_cmd>
+  #   optional | <tool_id> | <script_rel_path> | <check_cmd> | <version_cmd>
   local -A disabled_map=()
+  local -A optional_map=()
   if [[ -f "$platform_profile" ]]; then
     local policy p_tool p_script p_check p_ver
     while IFS= read -r raw_line || [[ -n "$raw_line" ]]; do
@@ -128,6 +132,7 @@ resolve_plan() {
         append)
           [[ -z "$p_tool" || -z "$p_script" ]] && die "Invalid 'append' directive in $platform_profile"
           disabled_map["$p_tool"]=0
+          optional_map["$p_tool"]=0
           if ! _contains_in_array "$p_tool" ${ordered_tools[@]+"${ordered_tools[@]}"}; then
             ordered_tools+=("$p_tool")
           fi
@@ -136,18 +141,32 @@ resolve_plan() {
           RESOLVED_TOOL_CHECK_CMD["$p_tool"]="$p_check"
           RESOLVED_TOOL_VERSION_CMD["$p_tool"]="$p_ver"
           ;;
+        optional)
+          [[ -z "$p_tool" || -z "$p_script" ]] && die "Invalid 'optional' directive in $platform_profile"
+          disabled_map["$p_tool"]=0
+          optional_map["$p_tool"]=1
+          if ! _contains_in_array "$p_tool" ${ordered_tools[@]+"${ordered_tools[@]}"}; then
+            ordered_tools+=("$p_tool")
+          fi
+          RESOLVED_TOOL_SCRIPT["$p_tool"]="$CLI_SETUP_ROOT/$p_script"
+          RESOLVED_TOOL_POLICY["$p_tool"]="optional"
+          RESOLVED_TOOL_CHECK_CMD["$p_tool"]="$p_check"
+          RESOLVED_TOOL_VERSION_CMD["$p_tool"]="$p_ver"
+          ;;
         *)
-          die "Unknown policy '$policy' in $platform_profile (expected: inherit|override|disable|append)"
+          die "Unknown policy '$policy' in $platform_profile (expected: inherit|override|disable|append|optional)"
           ;;
       esac
     done < "$platform_profile"
   fi
 
-  # Finalize enabled vs disabled tool lists in declaration order
+  # Finalize enabled vs optional vs disabled tool lists in declaration order
   local t
   for t in ${ordered_tools[@]+"${ordered_tools[@]}"}; do
     if [[ "${disabled_map[$t]:-0}" == "1" ]]; then
       DISABLED_TOOLS+=("$t")
+    elif [[ "${optional_map[$t]:-0}" == "1" ]]; then
+      OPTIONAL_TOOLS+=("$t")
     else
       RESOLVED_TOOLS+=("$t")
     fi
@@ -231,6 +250,10 @@ print_resolved_plan() {
     script_rel="${RESOLVED_TOOL_SCRIPT[$t]#"$CLI_SETUP_ROOT/"}"
     printf "  %-16s %-10s %s\n" "$t" "${RESOLVED_TOOL_POLICY[$t]}" "$script_rel"
   done
+
+  if [[ "${#OPTIONAL_TOOLS[@]}" -gt 0 ]]; then
+    printf "\n  Optional on '%s' (enable via --with <tool> or --only <tool>): %s\n" "$platform" "${OPTIONAL_TOOLS[*]}"
+  fi
 
   if [[ "${#DISABLED_TOOLS[@]}" -gt 0 ]]; then
     printf "\n  Disabled on '%s': %s\n" "$platform" "${DISABLED_TOOLS[*]}"

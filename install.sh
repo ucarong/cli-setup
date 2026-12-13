@@ -23,7 +23,8 @@ Usage: bash install.sh [OPTIONS]
 
 Options:
   --platform <name>   Override auto-detected platform (ubuntu | wsl | cortex)
-  --only <tool>       Run only a single tool (e.g., --only gh, --only agy)
+  --only <tool>       Run only a single tool (e.g., --only gh, --only wol)
+  --with <tool>       Include an optional platform tool (repeatable, e.g., --with wol)
   --plan, --dry-run   Preview resolved Common + Platform plan without changes
   --upgrade           Re-run installers to upgrade tools to latest stable
   --force             Force reinstall even if already installed
@@ -33,7 +34,8 @@ Options:
 Examples:
   bash install.sh --plan
   bash install.sh
-  bash install.sh --only gh
+  bash install.sh --with wol
+  bash install.sh --only wol
   bash install.sh --only agy --upgrade
   bash install.sh --platform cortex --plan
 EOF
@@ -93,25 +95,46 @@ print_next_steps() {
 run_install_pipeline() {
   local platform="$1"
   local only_tool="$2"
-  local skip_verify="$3"
-  local log_file="$4"
+  local with_tools_csv="$3"
+  local skip_verify="$4"
+  local log_file="$5"
 
   # 1. Merge Common + Platform Override BEFORE running any install step
   resolve_plan "$platform"
   print_resolved_plan "$platform"
 
-  # 2. Build final execution list (all resolved tools, or a single --only target)
+  # 2. Build final execution list (all resolved tools + --with optionals, or a single --only target)
   local -a run_list=()
+  local -a extra_with=()
+  if [[ -n "$with_tools_csv" ]]; then
+    IFS=',' read -r -a extra_with <<< "$with_tools_csv"
+  fi
+
   if [[ -n "$only_tool" ]]; then
     if _contains_in_array "$only_tool" ${DISABLED_TOOLS[@]+"${DISABLED_TOOLS[@]}"}; then
       die "Tool '$only_tool' is disabled on platform '$platform' (see platforms/$platform/profile.conf)."
     fi
-    if ! _contains_in_array "$only_tool" ${RESOLVED_TOOLS[@]+"${RESOLVED_TOOLS[@]}"}; then
+    if ! _contains_in_array "$only_tool" ${RESOLVED_TOOLS[@]+"${RESOLVED_TOOLS[@]}"} \
+      && ! _contains_in_array "$only_tool" ${OPTIONAL_TOOLS[@]+"${OPTIONAL_TOOLS[@]}"}; then
       die "Unknown tool '$only_tool'. Run 'bash install.sh --plan' to list available tools."
     fi
     run_list+=("$only_tool")
   else
     run_list=(${RESOLVED_TOOLS[@]+"${RESOLVED_TOOLS[@]}"})
+    local w
+    for w in ${extra_with[@]+"${extra_with[@]}"}; do
+      [[ -z "$w" ]] && continue
+      if _contains_in_array "$w" ${DISABLED_TOOLS[@]+"${DISABLED_TOOLS[@]}"}; then
+        die "Tool '$w' is disabled on platform '$platform' (see platforms/$platform/profile.conf)."
+      fi
+      if ! _contains_in_array "$w" ${OPTIONAL_TOOLS[@]+"${OPTIONAL_TOOLS[@]}"} \
+        && ! _contains_in_array "$w" ${RESOLVED_TOOLS[@]+"${RESOLVED_TOOLS[@]}"}; then
+        die "Unknown optional tool '$w'. Run 'bash install.sh --plan' to list available tools."
+      fi
+      if ! _contains_in_array "$w" ${run_list[@]+"${run_list[@]}"}; then
+        run_list+=("$w")
+      fi
+    done
   fi
 
   # Export merged APT package list for 00-base.sh
@@ -153,6 +176,8 @@ run_install_pipeline() {
     rc=0
     if [[ -n "$only_tool" ]]; then
       bash "$CLI_SETUP_ROOT/verify.sh" --platform "$platform" --only "$only_tool" || rc=$?
+    elif [[ -n "$with_tools_csv" ]]; then
+      bash "$CLI_SETUP_ROOT/verify.sh" --platform "$platform" --with "$with_tools_csv" || rc=$?
     else
       bash "$CLI_SETUP_ROOT/verify.sh" --platform "$platform" || rc=$?
     fi
@@ -172,6 +197,7 @@ main() {
   local orig_args="$*"
   local platform_override=""
   local only_tool=""
+  local -a with_tools=()
   local plan_only=0
   local skip_verify=0
 
@@ -193,6 +219,15 @@ main() {
         ;;
       --only=*)
         only_tool="${1#*=}"
+        shift
+        ;;
+      --with)
+        [[ "$#" -ge 2 ]] || die "--with requires a tool name (e.g., --with wol)"
+        with_tools+=("$2")
+        shift 2
+        ;;
+      --with=*)
+        with_tools+=("${1#*=}")
         shift
         ;;
       --plan|--dry-run)
@@ -272,7 +307,13 @@ main() {
     printf "=========================\n"
   } > "$log_file"
 
-  run_install_pipeline "$platform" "$only_tool" "$skip_verify" "$log_file" 2>&1 | tee -a "$log_file"
+  local with_tools_csv=""
+  if [[ "${#with_tools[@]}" -gt 0 ]]; then
+    local IFS=','
+    with_tools_csv="${with_tools[*]}"
+  fi
+
+  run_install_pipeline "$platform" "$only_tool" "$with_tools_csv" "$skip_verify" "$log_file" 2>&1 | tee -a "$log_file"
 }
 
 main "$@"

@@ -26,14 +26,15 @@ common/ (.dtsi 역할)              platforms/<platform>/ (.dts 역할)
 > **왜 설치 전에 먼저 병합할까요?**  
 > 공통 항목을 무작정 먼저 설치한 뒤 수정하는 방식이 아니라, `common`과 `platform`을 **미리 병합**해 최종 계획을 확정합니다. 덕분에 Cortex 등에서 지원하지 않는 프로그램은 설치를 시도하기 전에 사전에 제외(`disable`)할 수 있습니다.
 
-### 플랫폼 Override 정책 4가지
+### 플랫폼 Override 정책 5가지
 
 | 정책 | 동작 | 사용 예 |
 | :--- | :--- | :--- |
 | **`inherit`** | 공통 설치 방식과 설정을 그대로 사용 *(기본값)* | 대부분의 공통 CLI 도구 |
 | **`override`** | 특정 플랫폼에 맞게 설치 방법이나 설정 일부 변경 | 플랫폼별 바이너리/설정 경로가 다른 경우 |
-| **`disable`** | 해당 플랫폼에서 지원하지 않는 프로그램을 설치 전 제외 | Cortex에서 동작하지 않는 호스트 전용 도구 |
-| **`append`** | 해당 플랫폼에만 필요한 도구 및 설정 추가 | WSL 유틸리티, PC 전용 도구 등 |
+| **`disable`** | 해당 플랫폼에서 지원하지 않는 프로그램을 설치 전 제외 | Cortex/WSL에서 제외할 데스크톱 전용 도구 |
+| **`append`** | 해당 플랫폼에만 필요한 도구 및 설정을 기본 설치에 추가 | Ubuntu 한글 입력(`korean-input`) 등 |
+| **`optional`** | 기본 `install.sh`에서는 제외하고 `--with <tool>` 또는 `--only <tool>`로 선택 설치 | Ubuntu 서버 Wake-on-LAN(`wol`) 등 |
 
 ---
 
@@ -113,8 +114,10 @@ agy
 ### 자주 쓰는 명령
 
 ```bash
-# 특정 도구만 개별 설치 / 최신 버전으로 업그레이드
+# 특정 도구만 개별 설치 / 선택(optional) 모듈 설치 / 최신 버전으로 업그레이드
 bash install.sh --only zellij
+bash install.sh --only wol            # Ubuntu 선택 모듈(Wake-on-LAN)만 실행
+bash install.sh --with wol            # 전체 기본 설치 + 선택 모듈(wol) 함께 실행
 bash install.sh --only helix --upgrade
 bash install.sh --upgrade
 
@@ -147,6 +150,7 @@ bash verify.sh --markdown
 | **`nushell`** | Nushell 공식 APT 저장소 (`apt.fury.io/nushell`) | `buffer_editor="hx"`, `PATH`, Zoxide/Atuin 연동, 공식 플러그인 자동 등록 |
 | **`zellij`** | 공식 Pre-built 바이너리 (`~/.local/bin/zellij`) | `unlock-first` + `locked` 모드, `scrollback_editor="hx"`, `zellij-smart` 자동 연결 |
 | **`korean-input`** | *(Ubuntu 전용 `append`)* APT `ibus-hangul` + `ko_KR.UTF-8` + GNOME `gsettings` | 영어 UI·홈 폴더 유지 + 한영키(오른쪽 Alt)/한자키(오른쪽 Ctrl) 매핑 |
+| **`wol`** | *(Ubuntu 전용 `optional`)* `ethtool` + Netplan drop-in(`/etc/netplan/90-cli-setup-wol.yaml`) | 재부팅 후에도 유지되는 Wake-on-LAN(`g`) 설정 (`--only wol` 또는 `--with wol`) |
 
 > 모든 스크립트와 설정은 `$HOME` / `$env.HOME`을 동적으로 사용하므로, Cortex의 변경된 사용자(`root` → `cortex`)와 변경된 `HOME` 경로, Ubuntu 24.04/26.04, WSL 모두에서 경로 충돌 없이 동작합니다.
 
