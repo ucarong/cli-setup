@@ -19,15 +19,20 @@ GitHub는 일반 비밀번호 대신 `gh auth login` 또는 Personal Access Toke
 gh auth login
 ```
 
-## 3. Cortex 환경에서 Antigravity CLI(`agy`) 내부 터미널 실행 오류
+## 3. Cortex 환경에서 Antigravity CLI(`agy`) 내부 터미널 실행 오류 및 `auto` 모드 미표시
 
-Android 보안 정책(SELinux / `libcortex-exec.so`)으로 인해 `agy` 에이전트가 직접 셸 명령을 실행할 때 `permission denied` 또는 `invalid argument`가 발생할 수 있습니다.
+- Android 15 커널 / Cortex 런타임은 Linux unprivileged user namespace(`unshare`) 시스템 콜을 지원하지 않습니다 (`unshare: Function not implemented`).
+- 이 때문에 PC Ubuntu처럼 AppArmor 프로파일(`/etc/apparmor.d/agy`)로 샌드박스를 켤 수 없으며, `agy`의 샌드박스 기반 **`auto` 모드**가 `Shift+Tab` 목록에 표시되지 않습니다.
+- **권장 워크플로**:
+  - `agy`에서 `Shift+Tab`으로 `accept-edits` 모드를 사용하고, 필요 시 `/permissions`로 안전한 명령 규칙을 추가하거나,
+  - 코드·스크립트 작성/수정은 `agy`에서 진행하고 `bash install.sh` / `git commit` / `git push` 같은 셸 명령은 Cortex 터미널에서 직접 실행합니다.
 
-- **우회 방법**: 코드 및 스크립트 작성·수정은 `agy`에서 진행하고, `bash install.sh` / `git commit` / `git push` 같은 셸 명령은 Cortex 터미널에서 직접 실행합니다.
+## 4. Cortex에서 정적 링크(`musl`) 바이너리의 가상 경로(`/home`, `/usr`) 오류 및 Nushell 플러그인
 
-## 4. Cortex 1.30.1에서 Nushell 한글 입력 오류
-
-- Cortex 앱 버전 업데이트(`1.30.3` 등) 후 재테스트하여 결과를 `docs/compatibility.md`에 기록합니다.
+- Cortex는 `LD_PRELOAD`(`libcortex-hook.so`)로 `/home`, `/usr`, `/bin` 등 가상 Linux 경로를 변환합니다. 정적 링크(`musl`) 바이너리는 동적 링커를 쓰지 않아 `LD_PRELOAD`가 무시되므로 가상 경로 접근이 실패합니다.
+- `cli-setup`은 `platforms/cortex/profile.conf`의 `override`로 `zoxide`, `yazi`, `nushell`을 동적 링크(`glibc`) 버전으로 자동 설치하고, `verify.sh`에서 `ldd`로 동적 링크 여부까지 검증합니다.
+- **Nushell 플러그인(`plugin add`)**: Cortex의 `libcortex-hook.so`와 `nu-plugin`의 stdio IPC 핸드셰이크가 충돌하여 `plugin add`가 실패하고 백그라운드 프로세스가 남을 수 있으므로, `platforms/cortex/scripts/55-nushell.sh`에서는 자동 `plugin add`를 건너뜁니다. (`nu` 본체, 외부 명령 파이프, `zoxide`/`atuin` 연동은 정상 동작)
+- **Nushell 한글 입력 오류**: Cortex 앱 버전 업데이트 후 재테스트하여 결과를 `docs/compatibility.md`에 기록합니다.
 
 ## 5. 특정 플랫폼에서 지원되지 않는 도구가 설치를 막을 때
 

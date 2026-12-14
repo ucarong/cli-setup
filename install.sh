@@ -53,7 +53,19 @@ print_next_steps() {
   if _contains_in_array "gh" ${executed_tools[@]+"${executed_tools[@]}"} \
     || command -v gh >/dev/null 2>&1; then
     if command -v gh >/dev/null 2>&1 && ! gh auth status >/dev/null 2>&1; then
-      steps+=("gh auth login      # Authenticate GitHub CLI (also avoids GitHub API rate limits)")
+      steps+=("gh auth login                         # Authenticate GitHub CLI (also avoids GitHub API rate limits)")
+    fi
+  fi
+
+  if _contains_in_array "agy" ${executed_tools[@]+"${executed_tools[@]}"} \
+    || { command -v agy >/dev/null 2>&1 && [[ ! -d "$HOME/.gemini/antigravity-cli" ]]; }; then
+    steps+=("agy                                   # Launch Antigravity CLI and complete first-time login if needed")
+  fi
+
+  if _contains_in_array "codex" ${executed_tools[@]+"${executed_tools[@]}"} \
+    || command -v codex >/dev/null 2>&1; then
+    if [[ ! -f "$HOME/.codex/auth.json" ]]; then
+      steps+=("codex login                           # Authenticate OpenAI Codex CLI (SSH: 'codex login --device-auth')")
     fi
   fi
 
@@ -64,13 +76,6 @@ print_next_steps() {
 
   if _contains_in_array "flutter" ${executed_tools[@]+"${executed_tools[@]}"}; then
     steps+=("flutter doctor                        # Verify Flutter SDK, Android, Web (Chrome), and Linux toolchains")
-  fi
-
-  if _contains_in_array "codex" ${executed_tools[@]+"${executed_tools[@]}"} \
-    || command -v codex >/dev/null 2>&1; then
-    if [[ ! -f "$HOME/.codex/auth.json" ]]; then
-      steps+=("codex login                           # Authenticate OpenAI Codex CLI (SSH: 'codex login --device-auth')")
-    fi
   fi
 
   if [[ "$platform" == "ubuntu" ]] \

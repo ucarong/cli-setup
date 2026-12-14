@@ -58,7 +58,7 @@ cli-setup/
 │   │   ├── 16-codex.sh     # OpenAI Codex CLI (codex) - 공식 독립 설치 스크립트
 │   │   ├── 17-chatgpt.sh   # ChatGPT Desktop GUI - 공식 .deb (WSL/Cortex 제외)
 │   │   ├── 20-rust.sh      # Rust (rustup, rustc, cargo) + build-essential
-│   │   ├── 25-flutter.sh   # Flutter SDK + Linux Desktop + Web(Chrome) + Android SDK (Cortex 제외)
+│   │   ├── 25-flutter.sh   # Flutter SDK + Linux Desktop + Web(Chrome) + Android SDK (Cortex는 ARM64 override)
 │   │   ├── 30-helix.sh     # Helix (hx) - 공식 Pre-built 바이너리 + runtime
 │   │   ├── 35-zoxide.sh    # Zoxide - 공식 설치 스크립트 + ~/.zoxide.nu (yazi 이전 설치)
 │   │   ├── 40-skim.sh      # Skim (sk) - 공식 APT 저장소
@@ -73,7 +73,7 @@ cli-setup/
 ├── platforms/              # [.dts] 플랫폼별 Override
 │   ├── ubuntu/             # PC Ubuntu Override (70-korean-input.sh: 영어 홈 폴더 + ibus-hangul)
 │   ├── wsl/                # WSL Override
-│   └── cortex/             # Android Cortex Override (동적 HOME 경로 정규화 포함)
+│   └── cortex/             # Android Cortex Override (동적 HOME 정규화 + flutter/zoxide/yazi/nushell 동적 override)
 ├── docs/
 │   ├── installation.md     # 설치 및 실행 가이드
 │   ├── configuration.md    # Override 정책 및 새 도구 추가 방법
@@ -141,7 +141,7 @@ bash verify.sh --markdown
 | **`codex`** | OpenAI 공식 독립 설치 스크립트 (`~/.local/bin/codex`) | Node.js 불필요 (`amd64`/`arm64` 지원) |
 | **`chatgpt`** | OpenAI 공식 Linux `.deb` (자동 APT 저장소 등록) | ChatGPT Desktop GUI *(WSL/Cortex에서는 `disable`)* |
 | **`rust`** | 공식 `rustup` (`https://sh.rustup.rs`) + `build-essential` | 최신 `stable` 툴체인 (`rustc`, `cargo`, `rustfmt`, `clippy`) |
-| **`flutter`** | 공식 안정 릴리스 (`~/development/flutter`) + Chrome + Android SDK + Linux 툴체인 | `flutter doctor` 전 항목(Linux/Web/Android) 자동 구성 *(Cortex에서는 `disable`)* |
+| **`flutter`** | 공식 안정 릴리스 (`~/development/flutter`) + Chrome + Android SDK + Linux 툴체인 *(Cortex는 `git clone -b stable` ARM64 `override`)* | Ubuntu: `flutter doctor` 전 항목 / Cortex: `linux-arm64` Dart SDK + Linux/Web 타겟 |
 | **`helix`** | 공식 Pre-built `.tar.xz` (`~/.local/bin/hx`) | `~/.config/helix/runtime` 자동 동기화 |
 | **`zoxide`** | 공식 설치 스크립트 (`~/.local/bin/zoxide`) | Bash/Nushell 공유 DB(`~/.local/share/zoxide`), `~/.zoxide.nu` 자동 생성 (`yazi` 이전 설치) |
 | **`skim`** | Skim 공식 APT 저장소 (`skim-rs.github.io/skim/apt`) | 최신 `sk` 퍼지 검색 도구 |

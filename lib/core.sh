@@ -279,6 +279,46 @@ github_release_asset_url() {
   printf '%s\n' "$asset_url"
 }
 
+github_latest_release_tag() {
+  local repo="$1"
+
+  command -v curl >/dev/null 2>&1 || apt_install ca-certificates curl >&2
+  command -v jq >/dev/null 2>&1 || apt_install jq >&2
+
+  local endpoint="repos/${repo}/releases/latest"
+  local api_json=""
+  if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
+    api_json="$(gh api "$endpoint" 2>/dev/null || true)"
+  fi
+
+  if [[ -z "$api_json" ]]; then
+    local url="https://api.github.com/${endpoint}"
+    if [[ -n "${GITHUB_TOKEN:-}" ]]; then
+      api_json="$(curl -fsSL \
+        -H "Accept: application/vnd.github+json" \
+        -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+        "$url")"
+    else
+      api_json="$(curl -fsSL -H "Accept: application/vnd.github+json" "$url")"
+    fi
+  fi
+
+  local tag_name
+  tag_name="$(printf '%s' "$api_json" | jq -r '.tag_name // empty')"
+  if [[ -z "$tag_name" ]]; then
+    die "Could not resolve latest release tag for '$repo'"
+  fi
+
+  printf '%s\n' "$tag_name"
+}
+
+# Check whether an ELF binary is dynamically linked (required for Cortex LD_PRELOAD hooks)
+is_dynamic_binary() {
+  local bin_path="$1"
+  [[ -n "$bin_path" && -e "$bin_path" ]] || return 1
+  ldd "$bin_path" >/dev/null 2>&1
+}
+
 # --- Safe dotfile deployment with automatic backup ---
 backup_existing_path() {
   local target="$1"
@@ -310,7 +350,8 @@ deploy_dotfile() {
   fi
 
   # Skip if destination is already a symlink to the exact same source
-  if [[ -L "$dst" ]] && [[ "$(readlink -f "$dst" 2>/dev/null || true)" == "$(readlink -f "$src" 2>/dev/null || true)" ]]; then
+  # Using -ef handles bind-mounted paths (e.g., Cortex /home vs $HOME) cleanly
+  if [[ -L "$dst" ]] && { [[ "$dst" -ef "$src" ]] || [[ "$(readlink -f "$dst" 2>/dev/null || true)" == "$(readlink -f "$src" 2>/dev/null || true)" ]]; }; then
     log_ok "Dotfile already linked: $dst -> $src"
     return 0
   fi
