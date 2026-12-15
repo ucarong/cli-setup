@@ -11,16 +11,17 @@
 3. `WSL_DISTRO_NAME`, `WSL_INTEROP`, `/proc/version`의 Microsoft/WSL 문자열 존재 시 → **`wsl`**
 4. 그 외 기본 리눅스 환경 → **`ubuntu`**
 
-## 2. 플랫폼 Override 정책 4가지
+## 2. 플랫폼 Override 정책 5가지
 
-`platforms/<platform>/profile.conf`에서 아래 4가지 지시어를 사용할 수 있습니다.
+`platforms/<platform>/profile.conf`에서 아래 5가지 지시어를 사용할 수 있습니다.
 
 | 정책 | 구문 | 동작 |
 | :--- | :--- | :--- |
 | **Inherit** | `inherit \| <tool>` | 공통 스크립트와 설정을 그대로 사용 (미지정 시 기본값) |
-| **Override** | `override \| <tool> \| <script_path> \| [check] \| [ver]` | 해당 플랫폼 전용 설치 스크립트로 교체 |
+| **Override** | `override \| <tool> \| <script_path> \| [check] \| [ver]` | 해당 플랫폼 전용 설치 스크립트·검증 명령으로 교체 |
 | **Disable** | `disable \| <tool>` | 설치 실행 전에 해당 도구를 계획에서 완전히 제외 |
-| **Append** | `append \| <tool> \| <script_path> \| <check> \| <ver>` | 해당 플랫폼에서만 설치할 도구 추가 |
+| **Append** | `append \| <tool> \| <script_path> \| <check> \| <ver>` | 해당 플랫폼에서만 설치할 도구를 기본 설치에 추가 |
+| **Optional** | `optional \| <tool> \| <script_path> \| <check> \| <ver>` | 기본 설치에서는 제외하고 `--with <tool>` 또는 `--only <tool>`로 선택 설치 |
 
 APT 기본 패키지 역시 `platforms/<platform>/packages.conf`에서 `+패키지명`(추가)과 `-패키지명`(제외)으로 사전 병합합니다.
 

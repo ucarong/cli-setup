@@ -38,9 +38,12 @@ bash install.sh --platform wsl --plan
 # 전체 설치 + 자동 검증
 bash install.sh
 
-# 특정 도구만 설치
+# 특정 도구만 설치 (선택 모듈 포함)
 bash install.sh --only gh
-bash install.sh --only agy
+bash install.sh --only wol
+
+# 전체 기본 설치 + 선택(optional) 모듈 함께 설치
+bash install.sh --with wol
 
 # 이미 설치된 도구를 최신 안정 버전으로 업그레이드
 bash install.sh --upgrade
@@ -55,7 +58,7 @@ GH_VERSION=2.65.0 bash install.sh --only gh --force
 인증 정보는 Git 저장소에 저장하지 않으므로, 각 기기에서 최초 1회 로그인합니다.
 
 ```bash
-# 1) PATH 반영
+# 1) PATH 및 셸 설정 반영
 source ~/.bashrc
 
 # 2) GitHub CLI 로그인
@@ -63,6 +66,12 @@ gh auth login
 
 # 3) Antigravity CLI 실행 및 로그인
 agy
+
+# 4) OpenAI Codex CLI 로그인 (SSH 환경에서는 --device-auth)
+codex login
+
+# 5) Atuin 히스토리 동기화 (자체 서버는 ~/.config/atuin/config.toml의 sync_address 설정)
+atuin login -u <사용자명> && atuin sync
 ```
 
 ## 6. 설치 검증 및 버전 스냅샷 생성

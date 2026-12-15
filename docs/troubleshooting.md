@@ -61,3 +61,9 @@ bash install.sh --only gh
 gh auth login
 bash install.sh
 ```
+
+## 8. Android / Cortex에서 물리 `Esc` 키를 누르면 앱 창이 닫힐 때
+
+Android 태블릿/키보드에서는 물리 `Esc` 키가 Android 뒤로가기(`KEYCODE_BACK`)로 전달되어 Cortex 창이 닫힐 수 있습니다.
+
+- **해결 방법**: 터미널 표준 `ESC`(`0x1B`)와 완전히 동일한 **`Ctrl + [`** 를 사용하세요. Android 뒤로가기에 걸리지 않으며 Zellij, Helix(`hx`), Bash, Nushell 모두에서 정상적으로 `Esc`로 동작합니다.
