@@ -24,7 +24,9 @@ Cortex는 `LD_PRELOAD`로 `/home`, `/usr`, `/bin`, `/etc` 같은 가상 Linux �
 
 ### ② `/home` bind mount 정규화 ([dotfiles/bash/platform.bashrc](dotfiles/bash/platform.bashrc))
 Cortex에서 `/home`과 `$HOME`(`/data/user/0/org.cortex.terminal/files/cortex/home`)은 심볼릭 링크가 아닌 **bind mount**입니다.
-- `platform.bashrc`는 `[[ /home -ef "$HOME" ]]`(device:inode 비교)로 동일 디렉터리 여부를 판별해, `nu` 실행 시 안전하게 `HOME=/home`으로 정규화합니다.
+- `platform.bashrc`는 `[[ /home -ef "$HOME" ]]`(device:inode 비교)로 동일 디렉터리 여부를 판별합니다.
+  - **Zellij 새 탭/패인 Bash 프롬프트 보정**: Zellij가 새 탭을 열 때 가상 경로(`/home/...`)를 `PWD`로 물려받아 Bash `\w` 프롬프트가 `~` 대신 `/home/...`로 표시되는 현상을 방지하기 위해, 대화형 셸 시작 시 `/home/...`를 `$HOME/...`로 자동 정규화합니다.
+  - **Nushell 실행 보정**: `nu` 실행 시 안전하게 `HOME=/home`으로 정규화합니다.
 - `lib/core.sh`의 `deploy_dotfile()`도 `-ef` 비교를 사용해 재실행 시 불필요한 중복 백업을 방지합니다.
 
 ---

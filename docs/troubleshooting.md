@@ -67,3 +67,9 @@ bash install.sh
 Android 태블릿/키보드에서는 물리 `Esc` 키가 Android 뒤로가기(`KEYCODE_BACK`)로 전달되어 Cortex 창이 닫힐 수 있습니다.
 
 - **해결 방법**: 터미널 표준 `ESC`(`0x1B`)와 완전히 동일한 **`Ctrl + [`** 를 사용하세요. Android 뒤로가기에 걸리지 않으며 Zellij, Helix(`hx`), Bash, Nushell 모두에서 정상적으로 `Esc`로 동작합니다.
+
+## 9. Cortex Zellij 새 탭에서 Bash 프롬프트가 `~` 대신 `/home/...`로 표시될 때
+
+Cortex에서 `/home`은 `$HOME`(`.../files/cortex/home`)의 bind mount인데, Zellij가 새 탭/패인을 열 때 `libcortex-hook.so`를 통해 가상 경로 `/home/...`를 초기 `PWD`로 전달합니다. Bash `\w`는 문자열이 `$HOME`과 일치할 때만 `~`로 축약하므로 `/home/...`로 그대로 표시됩니다.
+
+- **해결 방법**: `platforms/cortex/dotfiles/bash/platform.bashrc`가 대화형 Bash 시작 시 `[[ /home -ef "$HOME" ]]`를 확인해 초기 `PWD`가 `/home` 또는 `/home/*`이면 `$HOME/...`로 자동 정규화합니다.
