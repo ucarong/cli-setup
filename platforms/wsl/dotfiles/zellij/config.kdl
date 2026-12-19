@@ -1,0 +1,27 @@
+// ==============================================================================
+// platforms/wsl/dotfiles/zellij/config.kdl
+// Managed by cli-setup - WSL override enabling Zellij Web (behind a trusted
+// TLS-terminating reverse proxy over WSL2 mirrored networking) and command
+// attention tracking.
+// ==============================================================================
+
+keybinds preset="unlock-first" {
+}
+
+default_mode "locked"
+default_shell "/bin/bash"
+scrollback_editor "hx"
+
+// Zellij Web server (intended behind a trusted TLS-terminating reverse proxy)
+web_server true
+web_sharing "on"
+web_server_ip "0.0.0.0"
+web_server_port 8082
+dangerously_allow_web_serving_without_a_certificate true
+
+attention {
+    enabled true
+    track_commands true
+    done_threshold_secs 10
+    idle_rule "all"
+}

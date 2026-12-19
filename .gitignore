@@ -43,6 +43,9 @@ secrets.*
 *.orig
 *.log
 
+# --- Build artifacts ---
+target/
+
 # --- OS & editor artifacts ---
 .DS_Store
 Thumbs.db

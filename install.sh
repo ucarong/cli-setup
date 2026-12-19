@@ -94,6 +94,20 @@ print_next_steps() {
     fi
   fi
 
+  if [[ "$platform" == "wsl" ]] \
+    && _contains_in_array "zellij" ${executed_tools[@]+"${executed_tools[@]}"}; then
+    steps+=("zellij web --create-token             # Create a login token for Zellij Web (:8082; allow TCP 8082 in Windows Hyper-V firewall & enable WebSocket on reverse proxy)")
+  fi
+
+  if [[ "$platform" == "wsl" ]] \
+    && _contains_in_array "zellij-ntfy" ${executed_tools[@]+"${executed_tools[@]}"}; then
+    if [[ ! -f "$HOME/.config/cli-setup/zellij-ntfy.env" ]]; then
+      steps+=("Create ~/.config/cli-setup/zellij-ntfy.env (NTFY_URL=...; optional ZELLIJ_WEB_URL=...) then run: systemctl --user restart zellij-ntfy.service")
+    elif ! grep -Fq "ZELLIJ_WEB_URL=" "$HOME/.config/cli-setup/zellij-ntfy.env" 2>/dev/null; then
+      steps+=("Optional: add ZELLIJ_WEB_URL=\"https://<your-domain>\" to ~/.config/cli-setup/zellij-ntfy.env & restart zellij-ntfy.service for tap-to-open")
+    fi
+  fi
+
   log_section "Next Steps (Manual Follow-up)"
   local idx=1
   local item

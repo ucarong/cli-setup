@@ -18,7 +18,7 @@
 | :--- | :--- | :--- | :--- |
 | **`ubuntu`** | Ubuntu 26.04.1 LTS / `amd64` | **15/15 통과** *(2026-12-12)* | `flutter doctor` 전 항목(Linux/Web/Android) + `korean-input` + 선택 모듈 `wol` |
 | **`cortex`** | Ubuntu 26.04.1 LTS / `arm64` | **13/13 통과** *(2026-12-14)* | `chatgpt` 제외, `flutter`·`zoxide`·`yazi`·`nushell` 동적(`glibc`) ARM64 `override` + `ldd` 자동 검증 |
-| **`wsl`** | Ubuntu 26.04.1 LTS / `arm64` | **14/14 통과** *(2026-12-20)* | `chatgpt` 제외, `wsl-network` Mirrored Networking `append`, `amd64`/`arm64` 동적 감지, `flutter doctor` Linux/Web(공식 Chrome `arm64` APT) 통과 |
+| **`wsl`** | Ubuntu 26.04.1 LTS / `arm64` | **15/15 통과** *(2026-12-20)* | `chatgpt` 제외, `wsl-network` + `zellij-ntfy`(Rust+systemd) `append`, `amd64`/`arm64` 동적 감지, `flutter doctor` Linux/Web(공식 Chrome `arm64` APT) 통과 |
 
 자세한 버전 기록은 [docs/compatibility.md](docs/compatibility.md)를 참고하세요.
 
@@ -90,7 +90,7 @@ cli-setup/
 ├── platforms/              # [.dts] 플랫폼별 Override (요약: platforms/README.md)
 │   ├── README.md           # 플랫폼별 정책 비교표 및 Override 가이드
 │   ├── ubuntu/             # PC Ubuntu Override (70-korean-input.sh, optional 80-wol.sh)
-│   ├── wsl/                # WSL Override (chatgpt disable, append 70-wsl-network.sh)
+│   ├── wsl/                # WSL Override (chatgpt disable, wsl-network, zellij-ntfy, Zellij Web config.kdl)
 │   └── cortex/             # Android Cortex ARM64 Override (상세: platforms/cortex/README.md)
 │       ├── README.md       # Cortex 동적 링크(LD_PRELOAD), bind mount, 키바인딩 운영 가이드
 │       ├── profile.conf    # chatgpt disable + flutter/zoxide/yazi/nushell override
@@ -175,10 +175,11 @@ bash verify.sh --markdown
 | **`yazi`** | **공통**: 공식 APT 저장소 + 미리보기 5종<br>**Cortex (`override`)**: 공식 최신 태그 `cargo xtask build` (동적 `yazi`/`ya`) + 미리보기 5종 | 미리보기 패키지(`ffmpeg`, `7zip`, `poppler-utils`, `imagemagick`, `resvg`) |
 | **`atuin`** | 공식 인스톨러 (`~/.atuin/bin/atuin`, `aarch64-unknown-linux-gnu` 동적) | Bash `eval` + Nushell `~/.atuin/init.nu` (`Ctrl+R`) 자동 생성 |
 | **`nushell`** | **공통**: 공식 Gemfury APT 저장소<br>**Cortex (`override`)**: 공식 GitHub Releases `aarch64-unknown-linux-gnu.tar.gz` | `buffer_editor="hx"`, `PATH`, Zoxide/Atuin 연동 *(Cortex `nu()` `/home` 정규화 포함)* |
-| **`zellij`** | 공식 Pre-built GNU 바이너리 (`~/.local/bin/zellij`) | `unlock-first` + `locked` 모드, `scrollback_editor="hx"`, `zellij-smart` 자동 연결 |
+| **`zellij`** | 공식 Pre-built GNU 바이너리 (`~/.local/bin/zellij`) | `unlock-first` + `locked` 모드, `scrollback_editor="hx"`, `zellij-smart` 자동 연결 *(WSL은 `dotfiles/zellij/config.kdl` 오버라이드로 Web 서버 `0.0.0.0:8082` + `attention` 추적 활성화)* |
 | **`korean-input`** | *(Ubuntu 전용 `append`)* APT `ibus-hangul` + `ko_KR.UTF-8` + GNOME `gsettings` | 영어 UI·홈 폴더 유지 + 한영키(오른쪽 Alt)/한자키(오른쪽 Ctrl) 매핑 |
 | **`wol`** | *(Ubuntu 전용 `optional`)* `ethtool` + Netplan drop-in(`/etc/netplan/90-cli-setup-wol.yaml`) | 재부팅 후에도 유지되는 Wake-on-LAN(`g`) 설정 (`--only wol` 또는 `--with wol`) |
 | **`wsl-network`** | *(WSL 전용 `append`)* Windows `%USERPROFILE%\.wslconfig` 안전 병합 | Mirrored Networking (`networkingMode=mirrored`, `dnsTunneling`, `autoProxy`, `hostAddressLoopback`) — Windows와 IP·포트 공유 |
+| **`zellij-ntfy`** | *(WSL 전용 `append`)* 내장 Rust 워처(`platforms/wsl/tools/zellij-ntfy`) + `systemd --user` | Zellij `NeedsYou`/`Done`/`Failed` 상태 감지 → `ntfy` 스마트폰 푸시 & 웹 세션 클릭 이동 *(토큰·도메인은 `~/.config/cli-setup/zellij-ntfy.env` 로컬 분리)* |
 
 > 모든 스크립트와 설정은 `$HOME` / `$env.HOME`을 동적으로 사용하며, Cortex의 `LD_PRELOAD`(`libcortex-hook.so`)·`/home` bind mount 특성까지 반영해 Ubuntu 26.04, WSL, Cortex 모두에서 충돌 없이 동작합니다. Cortex 세부 운영 사항은 [platforms/cortex/README.md](platforms/cortex/README.md)를 참고하세요.
 
@@ -204,7 +205,7 @@ bash verify.sh --markdown
 - [x] **7단계 (진행 중)**: Codex CLI 설치·검증 완료 / OpenCode 및 PC LLM 연결 예정
 - [ ] **8단계**: FFmpeg 및 영상 편집 환경 확장
 - [ ] **9단계**: 3D 에셋 제작 환경
-- [x] **10단계**: Ubuntu 26.04(15/15) · Cortex 26.04 ARM64(13/13) · WSL 26.04 ARM64(14/14) 전 플랫폼 전체 설치·멱등성 검증 완료
+- [x] **10단계**: Ubuntu 26.04(15/15) · Cortex 26.04 ARM64(13/13) · WSL 26.04 ARM64(15/15) 전 플랫폼 전체 설치·멱등성 검증 완료
 
 ---
 

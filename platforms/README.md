@@ -8,7 +8,7 @@
 - **[`ubuntu/`](ubuntu/profile.conf)**: PC Ubuntu Desktop / Server (`amd64`)
   - 공통 도구 전체 상속 + `korean-input`(`append`) + `wol`(`optional`)
 - **[`wsl/`](wsl/profile.conf)**: Windows Subsystem for Linux (`amd64` / `arm64` 동적 감지)
-  - `chatgpt` 제외(`disable`), `wsl-network`(`append`, Windows `.wslconfig` Mirrored Networking), 나머지 공통 도구 상속 (Ubuntu 26.04 `arm64` 14/14 검증 완료)
+  - `chatgpt` 제외(`disable`), `wsl-network`(`append`, Windows `.wslconfig` Mirrored Networking), `zellij-ntfy`(`append`, Rust 푸시 알림 데몬 + `systemd --user`), `dotfiles/zellij/config.kdl` 오버라이드(Zellij Web + `attention`), 나머지 공통 도구 상속 (Ubuntu 26.04 `arm64` 15/15 검증 완료)
 - **[`cortex/`](cortex/README.md)**: Android Cortex Terminal (Ubuntu 26.04 `arm64`)
   - `chatgpt` 제외(`disable`), `flutter`·`zoxide`·`yazi`·`nushell` 동적 링크(`glibc`) ARM64 `override`
   - 자세한 Cortex 운영 사항은 [cortex/README.md](cortex/README.md) 참고
@@ -32,10 +32,11 @@
 | `yazi` | `inherit` | `inherit` | **`override`** (`cargo xtask build` 최신 태그) |
 | `atuin` | `inherit` | `inherit` | `inherit` |
 | `nushell` | `inherit` | `inherit` | **`override`** (GitHub `aarch64-unknown-linux-gnu`) |
-| `zellij` | `inherit` | `inherit` | `inherit` |
+| `zellij` | `inherit` | `inherit` (`config.kdl` WSL 오버라이드) | `inherit` |
 | `korean-input` | **`append`** | - | - |
 | `wol` | **`optional`** (`--with wol`) | - | - |
 | `wsl-network` | - | **`append`** (`.wslconfig` mirrored) | - |
+| `zellij-ntfy` | - | **`append`** (Rust + `systemd --user`) | - |
 
 ---
 

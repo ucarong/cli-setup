@@ -1,0 +1,15 @@
+[Unit]
+Description=Zellij Attention to ntfy Push Notifier
+After=default.target
+ConditionPathExists=%h/.config/cli-setup/zellij-ntfy.env
+
+[Service]
+Type=simple
+Environment="PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin"
+EnvironmentFile=%h/.config/cli-setup/zellij-ntfy.env
+ExecStart=%h/.local/bin/zellij-ntfy
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
