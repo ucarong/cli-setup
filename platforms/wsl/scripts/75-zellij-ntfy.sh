@@ -98,6 +98,11 @@ configure_systemd_user_service() {
 
   systemctl --user enable "$SERVICE_NAME" >/dev/null 2>&1 || true
 
+  # Enable systemd user lingering so zellij-ntfy stays alive across WSL sessions
+  if command -v loginctl >/dev/null 2>&1; then
+    run_as_root loginctl enable-linger "${USER:-$(id -un)}" >/dev/null 2>&1 || true
+  fi
+
   if [[ -f "$ENV_FILE" ]]; then
     if systemctl --user restart "$SERVICE_NAME" 2>/dev/null; then
       log_ok "Enabled & started $SERVICE_NAME (using $ENV_FILE)"

@@ -100,11 +100,16 @@ print_next_steps() {
   fi
 
   if [[ "$platform" == "wsl" ]] \
+    && _contains_in_array "ntfy-server" ${executed_tools[@]+"${executed_tools[@]}"}; then
+    steps+=("sudo ntfy user add --role=admin <user> && sudo ntfy token add <user>  # Create self-hosted ntfy account/token (:2586; allow TCP 2586 in Hyper-V firewall & proxy WebSocket)")
+  fi
+
+  if [[ "$platform" == "wsl" ]] \
     && _contains_in_array "zellij-ntfy" ${executed_tools[@]+"${executed_tools[@]}"}; then
     if [[ ! -f "$HOME/.config/cli-setup/zellij-ntfy.env" ]]; then
-      steps+=("Create ~/.config/cli-setup/zellij-ntfy.env (NTFY_URL=...; optional ZELLIJ_WEB_URL=...) then run: systemctl --user restart zellij-ntfy.service")
-    elif ! grep -Fq "ZELLIJ_WEB_URL=" "$HOME/.config/cli-setup/zellij-ntfy.env" 2>/dev/null; then
-      steps+=("Optional: add ZELLIJ_WEB_URL=\"https://<your-domain>\" to ~/.config/cli-setup/zellij-ntfy.env & restart zellij-ntfy.service for tap-to-open")
+      steps+=("Create ~/.config/cli-setup/zellij-ntfy.env (NTFY_BASE_URL, NTFY_URL=http://127.0.0.1:2586/zellij, NTFY_TOKEN, ZELLIJ_WEB_URL) & restart zellij-ntfy.service")
+    elif ! grep -Fq "NTFY_TOKEN=" "$HOME/.config/cli-setup/zellij-ntfy.env" 2>/dev/null; then
+      steps+=("Switch ~/.config/cli-setup/zellij-ntfy.env to local ntfy (NTFY_URL=http://127.0.0.1:2586/zellij + NTFY_TOKEN + NTFY_BASE_URL) & restart zellij-ntfy.service for Markdown + two-way reply")
     fi
   fi
 

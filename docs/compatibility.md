@@ -21,7 +21,7 @@
 | 날짜 | 플랫폼 | OS / Arch | `gh` | `agy` | `rust` / `flutter` | `nu` | `zellij` | `hx` | `zoxide` / `yazi` / `sk` / `atuin` | 테스트 결과 / 비고 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | 2026-12-12 | `ubuntu` | Ubuntu 26.04.1 LTS / amd64 | 2.107.0 | 1.5.30 / codex 0.177.3 / chatgpt 26.1209.32027 | 1.100.1 / 3.50.3 | 0.117.0 | 0.46.1 | 25.07.1 | 0.11.0 / 26.9.1 / 5.9.0 / 18.28.0 | 15/15 전 도구 공식 권장 방식 + `flutter doctor` 0 issues + `korean-input` (`ibus-hangul 1.5.5-3`) 통과 |
-| 2026-12-20 | `wsl` | Ubuntu 26.04.1 LTS / arm64 | 2.108.0 | 1.6.1 / codex 0.179.0 | 1.100.1 / 3.50.3 | 0.117.0 | 0.46.1 | 25.07.1 | 0.11.0 / 26.9.1 / 5.9.0 / 18.29.0 | **15/15 전 도구 통과** (`chatgpt` 제외, `wsl-network` + `zellij-ntfy 0.1.0` `append`, WSL Zellij Web 오버라이드, `flutter` 아키텍처 자동 분기 + 공식 Chrome `arm64` APT `159.0.8154.112`, `flutter doctor` Linux/Web 통과) |
+| 2026-12-20 | `wsl` | Ubuntu 26.04.1 LTS / arm64 | 2.108.0 | 1.6.1 / codex 0.179.0 | 1.100.1 / 3.50.3 | 0.117.0 | 0.46.1 | 25.07.1 | 0.11.0 / 26.9.1 / 5.9.0 / 18.29.0 | **16/16 전 도구 통과** (`chatgpt` 제외, `wsl-network` + `ntfy-server` + `zellij-ntfy 0.2.0` `append`, WSL Zellij Web 오버라이드, `flutter` 아키텍처 자동 분기 + 공식 Chrome `arm64` APT `159.0.8154.112`) |
 
 ---
 
@@ -46,4 +46,7 @@
 - **네이티브 Linux 커널**: Cortex와 달리 `LD_PRELOAD` 가상 경로 제약이 없으므로 `zoxide`, `yazi`, `nushell`(`/usr/libexec/nushell` 플러그인 등록 포함) 모두 `common/scripts/` 공통 스크립트 그대로 정상 동작함.
 - **Windows IP·포트 공유 (`wsl-network`)**: `platforms/wsl/scripts/70-wsl-network.sh`가 Windows `%USERPROFILE%\.wslconfig`를 자동 백업 후 `networkingMode=mirrored`, `dnsTunneling=true`, `autoProxy=true`, `[experimental] hostAddressLoopback=true`를 병합 설정함. 변경 반영에는 Windows PowerShell/CMD에서 `wsl --shutdown` 후 WSL 재시작이 필요함. (외부 LAN 기기에서 Windows IP로 WSL 포트 인바운드 접속이 필요하면 Windows Defender Hyper-V 방화벽 인바운드 규칙 별도 허용)
 - **WSL Zellij Web 오버라이드 (`platforms/wsl/dotfiles/zellij/config.kdl`)**: 신뢰된 TLS 종단 리버스 프록시(예: NAS Reverse Proxy + WebSocket 헤더) 뒤에서 접속하는 구성을 기준으로 `web_server true`, `web_sharing "on"`, `web_server_ip "0.0.0.0"`, `web_server_port 8082`, `dangerously_allow_web_serving_without_a_certificate true`와 `attention`(`track_commands true`)를 WSL 전용으로 활성화함. 최초 접속 전 WSL에서 `zellij web --create-token`으로 1회 토큰 발급 및 Windows Hyper-V 방화벽 TCP 8082 인바운드 허용 필요.
-- **Zellij → ntfy 푸시 알림 (`zellij-ntfy`)**: `platforms/wsl/tools/zellij-ntfy` Rust 경량 워처(`~/.local/bin/zellij-ntfy`) + `systemd --user` 서비스(`~/.config/systemd/user/zellij-ntfy.service`)로 모든 활성 Zellij 세션의 `NeedsYou`/`Done`/`Failed`(`attention.remembered` 포함)를 감지해 `ntfy`로 전송함. `NTFY_URL`, 선택 `NTFY_TOKEN`, 선택 `ZELLIJ_WEB_URL`(클릭 시 `<ZELLIJ_WEB_URL>/<세션>` 이동)은 저장소 밖 `~/.config/cli-setup/zellij-ntfy.env`(`chmod 600`)에 로컬 보관.
+- **자체 호스팅 `ntfy` 서버 (`ntfy-server`) + 양방향 브리지 (`zellij-ntfy 0.2.0`)**:
+  - `platforms/wsl/scripts/72-ntfy-server.sh`가 공식 `ntfy` APT 저장소로 서버를 설치하고 `/etc/ntfy/server.yml`을 `:2586`, `behind-proxy: true`, `auth-default-access: "deny-all"`, `enable-login: true`로 구성해 `systemd` 상시 실행함(Android 직접 WebSocket 푸시 지원, `ntfy.sh` 미경유).
+  - `platforms/wsl/tools/zellij-ntfy` Rust 브리지가 로컬 `ntfy` 서버(`http://127.0.0.1:2586/<토픽>`)로 `NeedsYou`/`Done`/`Failed` 마크다운 요약 리포트(`Markdown: yes` + `Click: <ZELLIJ_WEB_URL>/<세션>`)를 전송하고, 인증된 스마트폰 입력 메시지를 `<토픽>/json` 스트림으로 받아 허용된 에이전트 패인(`agy`/`codex`)에 `write-chars -p` + Enter로 전달함(`ntfy.sh` 공용 서버나 토큰 미설정 시 자동 차단).
+  - `NTFY_BASE_URL`, `NTFY_URL`, `NTFY_TOKEN`, `ZELLIJ_WEB_URL`은 저장소 밖 `~/.config/cli-setup/zellij-ntfy.env`(`chmod 600`)에 로컬 보관.
