@@ -363,18 +363,219 @@ fn condense_markdown_summary(raw: &str, max_lines: usize, max_chars: usize) -> S
     }
 }
 
-fn extract_summary_markdown(pane: &Pane, max_lines: usize, max_chars: usize) -> Option<String> {
+fn is_divider_line(trimmed: &str) -> bool {
+    let count = trimmed.chars().count();
+    count >= 10
+        && trimmed
+            .chars()
+            .all(|c| matches!(c, '─' | '━' | '═' | '╌' | '╍' | '-' | '_'))
+}
+
+fn is_prompt_line(trimmed: &str) -> bool {
+    trimmed == ">"
+        || trimmed == "›"
+        || trimmed.starts_with("> ")
+        || trimmed.starts_with("› ")
+}
+
+fn is_agent_meta_line(trimmed: &str) -> bool {
+    trimmed.starts_with("▸ Thought")
+        || trimmed.starts_with("○ Thought")
+        || trimmed.starts_with("● Ran ")
+        || trimmed.starts_with("● Ran(")
+        || trimmed.starts_with("• Ran ")
+        || trimmed.starts_with("✓ Ran ")
+        || trimmed.starts_with("✗ Ran ")
+        || trimmed.starts_with("● Edited ")
+        || trimmed.starts_with("● Read ")
+        || trimmed.starts_with("● Wrote ")
+        || trimmed.starts_with("● Searched ")
+}
+
+fn is_tui_footer_line(trimmed: &str) -> bool {
+    let lower = trimmed.to_ascii_lowercase();
+    lower.contains("? for shortcuts")
+        || lower.contains("ctrl+o to expand")
+        || lower.contains("shift+tab")
+        || lower.contains("context left")
+        || (trimmed.contains(" · ")
+            && (lower.starts_with("auto ")
+                || lower.starts_with("accept-edits")
+                || lower.starts_with("plan ")
+                || lower.contains("gemini")
+                || lower.contains("gpt-")
+                || lower.contains("claude")))
+}
+
+fn extract_report_from_screen(screen: &str, max_lines: usize, max_chars: usize) -> Option<String> {
+    let mut raw_lines: Vec<&str> = screen.lines().collect();
+    while raw_lines.last().is_some_and(|l| l.trim().is_empty()) {
+        raw_lines.pop();
+    }
+    if raw_lines.is_empty() {
+        return None;
+    }
+
+    // 1. Strip bottom TUI status bar & input box (agy: two divider lines wrapping '>' prompt;
+    //    codex: footer + '›' prompt line).
+    let mut end = raw_lines.len();
+    while end > 0 {
+        let t = raw_lines[end - 1].trim();
+        if t.is_empty() || is_tui_footer_line(t) {
+            end -= 1;
+        } else {
+            break;
+        }
+    }
+
+    // Check for bottom boxed input area: ... [divider] ... [> prompt] ... [divider]
+    if end > 0 && is_divider_line(raw_lines[end - 1].trim()) {
+        let bottom_div = end - 1;
+        let search_floor = bottom_div.saturating_sub(25);
+        let mut top_div: Option<usize> = None;
+        let mut saw_prompt = false;
+        for i in (search_floor..bottom_div).rev() {
+            let t = raw_lines[i].trim();
+            if is_prompt_line(t) {
+                saw_prompt = true;
+            } else if is_divider_line(t) && saw_prompt {
+                top_div = Some(i);
+                break;
+            }
+        }
+        if let Some(td) = top_div {
+            end = td;
+        } else {
+            end = bottom_div;
+        }
+    } else {
+        // Fallback for non-boxed bottom prompt (e.g. codex '› ' near bottom)
+        let search_floor = end.saturating_sub(8);
+        for i in (search_floor..end).rev() {
+            if is_prompt_line(raw_lines[i].trim()) {
+                end = i;
+                if end > 0 && is_divider_line(raw_lines[end - 1].trim()) {
+                    end -= 1;
+                }
+                break;
+            }
+        }
+    }
+
+    while end > 0 && (raw_lines[end - 1].trim().is_empty() || is_divider_line(raw_lines[end - 1].trim())) {
+        end -= 1;
+    }
+    if end == 0 {
+        return None;
+    }
+
+    // 2. Walk upward from the end of the latest response until hitting thinking/tool/prompt markers
+    let mut collected_rev: Vec<String> = Vec::new();
+    let mut non_empty_count = 0usize;
+    let mut truncated = false;
+
+    for i in (0..end).rev() {
+        let trimmed = raw_lines[i].trim();
+        if trimmed.is_empty() {
+            if non_empty_count > 0 && !collected_rev.last().is_some_and(|s| s.is_empty()) {
+                collected_rev.push(String::new());
+            }
+            continue;
+        }
+        if is_divider_line(trimmed) {
+            continue;
+        }
+        if is_agent_meta_line(trimmed) || is_prompt_line(trimmed) {
+            if non_empty_count > 0 {
+                break;
+            }
+            continue;
+        }
+        if non_empty_count >= max_lines {
+            truncated = true;
+            break;
+        }
+        collected_rev.push(trimmed.to_string());
+        non_empty_count += 1;
+    }
+
+    while collected_rev.last().is_some_and(|s| s.is_empty()) {
+        collected_rev.pop();
+    }
+    if collected_rev.is_empty() {
+        return None;
+    }
+
+    collected_rev.reverse();
+    let joined = collected_rev.join("\n");
+    let mut iter = joined.chars();
+    let body: String = iter.by_ref().take(max_chars).collect();
+    if iter.next().is_some() || truncated {
+        Some(format!("{body}\n\n… *(tap for details in Zellij Web)*"))
+    } else {
+        Some(body)
+    }
+}
+
+fn dump_pane_screen(session: &str, pane_id: u64) -> Option<String> {
+    let pane_ref = format!("terminal_{pane_id}");
+    let output = Command::new("timeout")
+        .args([
+            "3",
+            "zellij",
+            "--session",
+            session,
+            "action",
+            "dump-screen",
+            "-p",
+            &pane_ref,
+        ])
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&output.stdout).into_owned();
+    if text.trim().is_empty() {
+        None
+    } else {
+        Some(text)
+    }
+}
+
+fn extract_summary_markdown(
+    session: &str,
+    pane: &Pane,
+    max_lines: usize,
+    max_chars: usize,
+) -> Option<String> {
+    let title = pane
+        .program_status
+        .as_deref()
+        .and_then(|list| {
+            list.iter()
+                .find_map(|ps| ps.title.as_deref())
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+        });
+
+    // Prefer actual rendered pane report via dump-screen (captures up to max_lines,
+    // unlike program_status.msg which agents often truncate to 1 paragraph).
+    if let Some(screen) = dump_pane_screen(session, pane.id) {
+        if let Some(report) = extract_report_from_screen(&screen, max_lines, max_chars) {
+            return Some(match title {
+                Some(t) => format!("**{t}**\n\n{report}"),
+                None => report,
+            });
+        }
+    }
+
     if let Some(ps_list) = pane.program_status.as_deref() {
         for ps in ps_list {
             if let Some(msg) = ps.msg.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
                 let concise = condense_markdown_summary(msg, max_lines, max_chars);
-                let title = ps
-                    .title
-                    .as_deref()
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty());
                 return Some(match title {
-                    Some(t) => format!("**{t}**\n{concise}"),
+                    Some(t) => format!("**{t}**\n\n{concise}"),
                     None => concise,
                 });
             }
@@ -989,7 +1190,12 @@ fn main() -> ExitCode {
 
                 let title = format!("Zellij · {session} / {tab}");
                 let (body, use_markdown) = if cfg.include_summary {
-                    match extract_summary_markdown(pane, cfg.summary_max_lines, cfg.summary_max_chars) {
+                    match extract_summary_markdown(
+                        session,
+                        pane,
+                        cfg.summary_max_lines,
+                        cfg.summary_max_chars,
+                    ) {
                         Some(summary) => (format!("**[{app}] {status_msg}**\n\n{summary}"), true),
                         None => (format!("**[{app}] {status_msg}**"), true),
                     }
