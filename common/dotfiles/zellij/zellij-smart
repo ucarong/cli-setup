@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 
 # Smart Zellij session manager (managed by cli-setup)
-# Priority: Detached -> Exited -> New
+# Priority: Detached (healthy) -> Exited -> New
+# Includes startup lock to prevent multi-tab race conditions (e.g. Windows Terminal
+# restoring tabs on WSL) and auto-cleanup for stuck/uninitialized zombie sessions.
 
 set -u
 
@@ -11,6 +13,70 @@ if [[ -n "${ZELLIJ:-}" ]]; then
     exit 0
 fi
 
+run_with_timeout() {
+    local secs="$1"
+    shift
+    if command -v timeout >/dev/null 2>&1; then
+        timeout "$secs" "$@"
+    else
+        "$@"
+    fi
+}
+
+session_has_tabs() {
+    local session_name="$1"
+    local tabs
+    tabs="$(run_with_timeout 2 zellij --session "$session_name" action query-tab-names 2>/dev/null || true)"
+    [[ -n "${tabs//[[:space:]]/}" ]]
+}
+
+cleanup_unhealthy_session() {
+    local session_name="$1"
+    echo "[WARN] Removing unresponsive/uninitialized Zellij session: $session_name" >&2
+    run_with_timeout 3 zellij kill-session "$session_name" >/dev/null 2>&1 || true
+    run_with_timeout 3 zellij delete-session --force "$session_name" >/dev/null 2>&1 || true
+
+    # If an uninitialized server ignored IPC kill, terminate its specific --server process
+    if command -v pkill >/dev/null 2>&1; then
+        if zellij list-sessions --no-formatting 2>/dev/null | grep -Fq "${session_name} [Created "; then
+            pkill -f "zellij --server .*/${session_name}\$" 2>/dev/null || true
+            sleep 0.2
+            run_with_timeout 3 zellij delete-session --force "$session_name" >/dev/null 2>&1 || true
+        fi
+    fi
+}
+
+# Serialize rapid simultaneous terminal launches (e.g. multi-tab restore) so two
+# Zellij clients do not race to spawn servers milliseconds apart.
+lock_dir="/tmp"
+if [[ -n "${XDG_RUNTIME_DIR:-}" && -d "${XDG_RUNTIME_DIR}" && -w "${XDG_RUNTIME_DIR}" ]]; then
+    lock_dir="${XDG_RUNTIME_DIR}"
+fi
+uid="$(id -u)"
+lock_file="${lock_dir}/zellij-smart-${uid}.lock"
+stamp_file="${lock_dir}/zellij-smart-${uid}.stamp"
+lock_acquired=0
+
+release_lock() {
+    if (( lock_acquired == 1 )); then
+        exec 9>&- 2>/dev/null || true
+        lock_acquired=0
+    fi
+}
+
+if command -v flock >/dev/null 2>&1; then
+    if exec 9>"$lock_file" 2>/dev/null; then
+        flock -w 5 9 2>/dev/null || true
+        lock_acquired=1
+        now="$(date +%s)"
+        last="$(cat "$stamp_file" 2>/dev/null || echo 0)"
+        if [[ "$last" =~ ^[0-9]+$ ]] && (( now - last < 2 )); then
+            sleep 1
+        fi
+        printf '%s\n' "$(date +%s)" > "$stamp_file" 2>/dev/null || true
+    fi
+fi
+
 # Read available sessions
 sessions=$(zellij list-sessions --no-formatting --reverse 2>&1)
 status=$?
@@ -18,9 +84,11 @@ status=$?
 if (( status != 0 )); then
     if [[ "$sessions" == *"No active zellij sessions found"* ]] ||
        [[ "$sessions" == *"No sessions found"* ]]; then
+        release_lock
         exec zellij
     fi
 
+    release_lock
     echo "[ERROR] $sessions" >&2
     exit 1
 fi
@@ -42,20 +110,33 @@ while IFS= read -r line; do
         continue
     fi
 
-    if ! clients=$(zellij --session "$name" action list-clients 2>&1); then
+    if ! clients=$(run_with_timeout 3 zellij --session "$name" action list-clients 2>&1); then
         echo "[WARN] Cannot inspect $name: $clients" >&2
         inspection_failed=1
         continue
     fi
 
     if ! grep -Eq '^[[:space:]]*[0-9]+[[:space:]]' <<< "$clients"; then
-        detached="$name"
-        break
+        # Verify the detached session actually finished starting and has at least
+        # one tab (an uninitialized server returns exit 0 with empty tab output).
+        if session_has_tabs "$name"; then
+            detached="$name"
+            break
+        fi
+        sleep 0.5
+        if session_has_tabs "$name"; then
+            detached="$name"
+            break
+        fi
+
+        cleanup_unhealthy_session "$name"
+        continue
     fi
 
 done <<< "$sessions"
 
 # At this point, original terminal stdin is restored.
+release_lock
 
 if [[ -n "$detached" ]]; then
     echo "[ATTACH] $detached"

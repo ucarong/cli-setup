@@ -83,6 +83,17 @@ print_next_steps() {
     steps+=("Log out & log back in (or reboot) once if Hangul key does not trigger immediately in desktop session")
   fi
 
+  if [[ "$platform" == "wsl" ]] \
+    && _contains_in_array "wsl-network" ${executed_tools[@]+"${executed_tools[@]}"}; then
+    local wsl_net_mode=""
+    if command -v wslinfo >/dev/null 2>&1; then
+      wsl_net_mode="$(wslinfo --networking-mode 2>/dev/null | tr -d '\r\n' || true)"
+    fi
+    if [[ "$wsl_net_mode" != "mirrored" ]]; then
+      steps+=("wsl --shutdown                        # Run in Windows PowerShell/CMD once, then reopen WSL to activate mirrored networking")
+    fi
+  fi
+
   log_section "Next Steps (Manual Follow-up)"
   local idx=1
   local item

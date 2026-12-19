@@ -21,7 +21,7 @@
 | 날짜 | 플랫폼 | OS / Arch | `gh` | `agy` | `rust` / `flutter` | `nu` | `zellij` | `hx` | `zoxide` / `yazi` / `sk` / `atuin` | 테스트 결과 / 비고 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | 2026-12-12 | `ubuntu` | Ubuntu 26.04.1 LTS / amd64 | 2.107.0 | 1.5.30 / codex 0.177.3 / chatgpt 26.1209.32027 | 1.100.1 / 3.50.3 | 0.117.0 | 0.46.1 | 25.07.1 | 0.11.0 / 26.9.1 / 5.9.0 / 18.28.0 | 15/15 전 도구 공식 권장 방식 + `flutter doctor` 0 issues + `korean-input` (`ibus-hangul 1.5.5-3`) 통과 |
-| - | `wsl` | 확인 예정 | 대기 | 대기 | 대기 | 대기 | 대기 | 대기 | 대기 | 초기 구성 대기 |
+| 2026-12-20 | `wsl` | Ubuntu 26.04.1 LTS / arm64 | 2.108.0 | 1.6.1 / codex 0.179.0 | 1.100.1 / 3.50.3 | 0.117.0 | 0.46.1 | 25.07.1 | 0.11.0 / 26.9.1 / 5.9.0 / 18.29.0 | **14/14 전 도구 통과** (`chatgpt` 제외, `wsl-network` Mirrored Networking `append`, `flutter` 아키텍처 자동 분기 + 공식 Chrome `arm64` APT `159.0.8154.112`, `flutter doctor` Linux/Web/Connected device 통과) |
 
 ---
 
@@ -36,3 +36,12 @@
   - `yazi`: 공식 `sxyazi/yazi` 최신 릴리스 태그 `cargo xtask build` (동적 `yazi`/`ya` + 미리보기 APT 5종)
   - `nushell`: 공식 GitHub Releases `aarch64-unknown-linux-gnu.tar.gz` (Gemfury APT `.deb`는 정적 링크라 `postinst` 실패; `plugin add`는 `libcortex-hook.so` IPC 충돌로 Cortex에서 스킵)
 - **샌드박스(`userns`) 제약**: Android 15 커널/Cortex 런타임에서 `unshare`가 `Function not implemented (ENOSYS)`를 반환하므로 `agy`의 샌드박스 기반 `auto` 모드는 Cortex에서 비활성화됨 (`accept-edits` + `/permissions` 조합 권장)
+
+---
+
+## WSL 환경 참고 사항
+
+- **아키텍처 동적 감지 (`amd64` / `arm64` 공용)**: WSL은 호스트 Windows PC에 따라 `amd64` 또는 `arm64`일 수 있으므로 플랫폼에 아키텍처를 고정하지 않고 모든 공통 스크립트가 실행 시점의 시스템 아키텍처를 감지해 설치함.
+  - `common/scripts/25-flutter.sh`: `amd64`에서는 공식 `.tar.xz` + Google Chrome + OpenJDK 21 + Android SDK 전체를 설치하고, `arm64`에서는 공식 `git clone -b stable`(네이티브 `linux-arm64` Dart SDK) + Linux Desktop 툴체인 + 공식 Google Chrome `arm64` APT(`deb [arch=arm64]`)를 설치함. (공식 Android SDK `platform-tools`/`build-tools`는 2026년 현재도 Linux `x86_64` 전용이라 `arm64`에서는 자동 스킵)
+- **네이티브 Linux 커널**: Cortex와 달리 `LD_PRELOAD` 가상 경로 제약이 없으므로 `zoxide`, `yazi`, `nushell`(`/usr/libexec/nushell` 플러그인 등록 포함) 모두 `common/scripts/` 공통 스크립트 그대로 정상 동작함.
+- **Windows IP·포트 공유 (`wsl-network`)**: `platforms/wsl/scripts/70-wsl-network.sh`가 Windows `%USERPROFILE%\.wslconfig`를 자동 백업 후 `networkingMode=mirrored`, `dnsTunneling=true`, `autoProxy=true`, `[experimental] hostAddressLoopback=true`를 병합 설정함. 변경 반영에는 Windows PowerShell/CMD에서 `wsl --shutdown` 후 WSL 재시작이 필요함. (외부 LAN 기기에서 Windows IP로 WSL 포트 인바운드 접속이 필요하면 Windows Defender Hyper-V 방화벽 인바운드 규칙 별도 허용)

@@ -7,8 +7,8 @@
 
 - **[`ubuntu/`](ubuntu/profile.conf)**: PC Ubuntu Desktop / Server (`amd64`)
   - 공통 도구 전체 상속 + `korean-input`(`append`) + `wol`(`optional`)
-- **[`wsl/`](wsl/profile.conf)**: Windows Subsystem for Linux
-  - `chatgpt` 제외(`disable`), 나머지 공통 도구 상속
+- **[`wsl/`](wsl/profile.conf)**: Windows Subsystem for Linux (`amd64` / `arm64` 동적 감지)
+  - `chatgpt` 제외(`disable`), `wsl-network`(`append`, Windows `.wslconfig` Mirrored Networking), 나머지 공통 도구 상속 (Ubuntu 26.04 `arm64` 14/14 검증 완료)
 - **[`cortex/`](cortex/README.md)**: Android Cortex Terminal (Ubuntu 26.04 `arm64`)
   - `chatgpt` 제외(`disable`), `flutter`·`zoxide`·`yazi`·`nushell` 동적 링크(`glibc`) ARM64 `override`
   - 자세한 Cortex 운영 사항은 [cortex/README.md](cortex/README.md) 참고
@@ -35,6 +35,7 @@
 | `zellij` | `inherit` | `inherit` | `inherit` |
 | `korean-input` | **`append`** | - | - |
 | `wol` | **`optional`** (`--with wol`) | - | - |
+| `wsl-network` | - | **`append`** (`.wslconfig` mirrored) | - |
 
 ---
 

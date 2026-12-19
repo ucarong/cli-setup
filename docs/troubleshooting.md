@@ -73,3 +73,9 @@ Android 태블릿/키보드에서는 물리 `Esc` 키가 Android 뒤로가기(`K
 Cortex에서 `/home`은 `$HOME`(`.../files/cortex/home`)의 bind mount인데, Zellij가 새 탭/패인을 열 때 `libcortex-hook.so`를 통해 가상 경로 `/home/...`를 초기 `PWD`로 전달합니다. Bash `\w`는 문자열이 `$HOME`과 일치할 때만 `~`로 축약하므로 `/home/...`로 그대로 표시됩니다.
 
 - **해결 방법**: `platforms/cortex/dotfiles/bash/platform.bashrc`가 대화형 Bash 시작 시 `[[ /home -ef "$HOME" ]]`를 확인해 초기 `PWD`가 `/home` 또는 `/home/*`이면 `$HOME/...`로 자동 정규화합니다.
+
+## 10. WSL 등에서 Zellij 자동 시작 시 `The session is not ready yet` 오류가 반복될 때
+
+Windows Terminal의 이전 탭 자동 복원 등으로 두 개 이상의 셸이 수 밀리초 간격으로 동시에 열리면, 두 Zellij 클라이언트가 동시에 서버를 띄우다 한쪽 클라이언트가 `FirstClientConnected`를 보내지 못하고 종료되면서 초기화가 끝나지 않은 좀비 세션이 남을 수 있습니다. 이후 새 터미널의 `zellij-smart`가 해당 세션을 detached 세션으로 오인해 계속 attach를 시도하면서 오류가 반복됩니다.
+
+- **해결 방법**: [zellij-smart](../common/dotfiles/zellij/zellij-smart)가 `flock`으로 동시 기동 경쟁을 직렬화하고, 클라이언트가 0개인 세션은 `action query-tab-names`로 정상 초기화 여부를 확인한 뒤 응답 없는 좀비 세션을 `zellij delete-session --force`로 자동 정리하고 새 세션으로 진입합니다.

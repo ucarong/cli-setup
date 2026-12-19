@@ -7,10 +7,15 @@
 #   - Linux Desktop: https://docs.flutter.dev/platform-integration/linux/setup
 #   - Web (Chrome) : https://docs.flutter.dev/platform-integration/web/setup
 #   - Android SDK  : https://docs.flutter.dev/platform-integration/android/setup
-# Official Method  : Official Flutter Linux stable .tar.xz -> ~/development/flutter,
-#                    Linux Desktop APT toolchain, official Google Chrome APT repo,
-#                    OpenJDK 21 + official Android SDK Command-line Tools -> ~/Android/Sdk
-# Last Verified    : 2026-12-12 (Ubuntu 26.04.1 LTS, Flutter 3.50.3)
+# Official Method  :
+#   - amd64: Official Flutter Linux stable .tar.xz -> ~/development/flutter,
+#            Linux Desktop APT toolchain, official Google Chrome APT repo,
+#            OpenJDK 21 + official Android SDK Command-line Tools -> ~/Android/Sdk
+#   - arm64: Official 'git clone -b stable' -> ~/development/flutter to bootstrap
+#            native linux-arm64 Dart SDK & engine artifacts, Linux Desktop APT
+#            toolchain, and official Google Chrome APT repo (arm64)
+#            (upstream Android SDK platform-tools/build-tools remain x86_64-only)
+# Last Verified    : 2026-12-20 (Ubuntu 26.04.1 LTS amd64 / WSL arm64)
 # ==============================================================================
 
 set -euo pipefail
@@ -20,6 +25,8 @@ CLI_SETUP_ROOT="${CLI_SETUP_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." &&
 source "$CLI_SETUP_ROOT/lib/core.sh"
 
 FLUTTER_ROOT="${FLUTTER_ROOT:-$HOME/development/flutter}"
+FLUTTER_REPO_URL="${FLUTTER_REPO_URL:-https://github.com/flutter/flutter.git}"
+FLUTTER_CHANNEL="${FLUTTER_CHANNEL:-stable}"
 FLUTTER_RELEASES_JSON="https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json"
 ANDROID_SDK_DIR="${ANDROID_HOME:-$HOME/Android/Sdk}"
 ANDROID_REPO_XML="https://dl.google.com/android/repository/repository2-3.xml"
@@ -27,7 +34,6 @@ ANDROID_REPO_XML="https://dl.google.com/android/repository/repository2-3.xml"
 CHROME_KEYRING="/etc/apt/keyrings/google-chrome.gpg"
 CHROME_REPO_LIST="/etc/apt/sources.list.d/google-chrome.list"
 CHROME_KEY_URL="https://dl.google.com/linux/linux_signing_key.pub"
-CHROME_REPO_LINE="deb [arch=amd64 signed-by=${CHROME_KEYRING}] https://dl.google.com/linux/chrome/deb/ stable main"
 
 ensure_flutter_android_path() {
   export ANDROID_HOME="$ANDROID_SDK_DIR"
@@ -84,12 +90,16 @@ install_google_chrome() {
     return 0
   fi
 
-  local arch
+  local arch chrome_repo_line
   arch="$(detect_arch)"
-  if [[ "$arch" != "amd64" ]]; then
-    log_warn "Official Google Chrome APT package is amd64-only (current arch: $arch); skipping Chrome."
-    return 0
-  fi
+  case "$arch" in
+    amd64|arm64) ;;
+    *)
+      log_warn "Official Google Chrome APT package supports amd64/arm64 only (current arch: $arch); skipping Chrome."
+      return 0
+      ;;
+  esac
+  chrome_repo_line="deb [arch=${arch} signed-by=${CHROME_KEYRING}] https://dl.google.com/linux/chrome/deb/ stable main"
 
   command -v apt-get >/dev/null 2>&1 || return 0
   command -v curl >/dev/null 2>&1 || apt_install ca-certificates curl
@@ -113,14 +123,14 @@ install_google_chrome() {
     fi
   fi
 
-  if [[ ! -f "$CHROME_REPO_LIST" ]] || ! grep -Fq "dl.google.com/linux/chrome/deb" "$CHROME_REPO_LIST" 2>/dev/null; then
-    log_info "Configuring official Google Chrome APT repository..."
+  if [[ ! -f "$CHROME_REPO_LIST" ]] || ! grep -Fqx "$chrome_repo_line" "$CHROME_REPO_LIST" 2>/dev/null; then
+    log_info "Configuring official Google Chrome APT repository ($arch)..."
     if [[ "$CLI_SETUP_DRY_RUN" == "1" ]]; then
-      log_info "[dry-run] Write $CHROME_REPO_LIST: $CHROME_REPO_LINE"
+      log_info "[dry-run] Write $CHROME_REPO_LIST: $chrome_repo_line"
     else
       local tmp_list
       tmp_list="$(mktemp)"
-      printf '%s\n' "$CHROME_REPO_LINE" > "$tmp_list"
+      printf '%s\n' "$chrome_repo_line" > "$tmp_list"
       if run_as_root install -m 644 "$tmp_list" "$CHROME_REPO_LIST"; then
         rm -f "$tmp_list"
       else
@@ -300,25 +310,125 @@ install_android_sdk() {
   fi
 }
 
+install_linux_arm64_deps() {
+  command -v apt-get >/dev/null 2>&1 || return 0
+
+  # Official Flutter Linux prerequisites + Linux desktop ARM64 build toolchain
+  local -a wanted_pkgs=(
+    curl
+    git
+    unzip
+    xz-utils
+    zip
+    libglu1-mesa
+    mesa-utils
+    clang
+    cmake
+    ninja-build
+    pkg-config
+    libgtk-3-dev
+    liblzma-dev
+  )
+  local -a missing_pkgs=()
+  local pkg
+  for pkg in "${wanted_pkgs[@]}"; do
+    if ! dpkg -s "$pkg" >/dev/null 2>&1 || [[ "$CLI_SETUP_FORCE" == "1" ]]; then
+      missing_pkgs+=("$pkg")
+    fi
+  done
+
+  if [[ "${#missing_pkgs[@]}" -gt 0 ]]; then
+    log_info "Installing Flutter Linux ARM64 prerequisites: ${missing_pkgs[*]}"
+    apt_install "${missing_pkgs[@]}"
+  else
+    log_ok "Flutter Linux ARM64 prerequisites already installed."
+  fi
+}
+
+install_flutter_sdk_arm64() {
+  if [[ -x "$FLUTTER_ROOT/bin/flutter" && -d "$FLUTTER_ROOT/.git" ]]; then
+    ensure_flutter_android_path
+    if [[ "$CLI_SETUP_UPGRADE" == "1" || "$CLI_SETUP_FORCE" == "1" ]]; then
+      log_info "Upgrading Flutter SDK ($FLUTTER_CHANNEL) via 'flutter upgrade'..."
+      if [[ "$CLI_SETUP_DRY_RUN" == "1" ]]; then
+        log_info "[dry-run] Would run: flutter channel $FLUTTER_CHANNEL && flutter upgrade"
+        return 0
+      fi
+      "$FLUTTER_ROOT/bin/flutter" channel "$FLUTTER_CHANNEL"
+      "$FLUTTER_ROOT/bin/flutter" upgrade
+    else
+      log_ok "Flutter SDK already installed at $FLUTTER_ROOT (use --upgrade to update)"
+    fi
+  else
+    log_info "Cloning official Flutter SDK (branch: $FLUTTER_CHANNEL) into $FLUTTER_ROOT..."
+    if [[ "$CLI_SETUP_DRY_RUN" == "1" ]]; then
+      log_info "[dry-run] Would run: git clone -b $FLUTTER_CHANNEL $FLUTTER_REPO_URL $FLUTTER_ROOT"
+      return 0
+    fi
+
+    mkdir -p "$(dirname "$FLUTTER_ROOT")"
+    if [[ -d "$FLUTTER_ROOT" ]]; then
+      if [[ "$CLI_SETUP_FORCE" == "1" ]]; then
+        rm -rf "$FLUTTER_ROOT"
+      else
+        die "Existing non-git directory at $FLUTTER_ROOT. Re-run with --force to replace it."
+      fi
+    fi
+
+    git clone -b "$FLUTTER_CHANNEL" "$FLUTTER_REPO_URL" "$FLUTTER_ROOT"
+    ensure_flutter_android_path
+  fi
+
+  if [[ "$CLI_SETUP_DRY_RUN" == "1" ]]; then
+    return 0
+  fi
+
+  log_info "Bootstrapping official Linux ARM64 Dart SDK & Flutter tool..."
+  "$FLUTTER_ROOT/bin/flutter" --version
+  "$FLUTTER_ROOT/bin/flutter" config --enable-linux-desktop --enable-web >/dev/null
+  log_info "Note: Official Android SDK platform-tools/build-tools remain x86_64-only upstream and are skipped on Linux arm64."
+  log_ok "Flutter SDK ready (linux-arm64): $("$FLUTTER_ROOT/bin/flutter" --version | sed -n '1p')"
+}
+
 main() {
   ensure_local_bin_in_path
   ensure_flutter_android_path
 
-  # 1. Linux Desktop & JDK prerequisites
-  install_linux_and_jdk_deps
+  local arch
+  arch="$(detect_arch)"
 
-  # 2. Google Chrome for Flutter Web target
-  install_google_chrome
+  case "$arch" in
+    amd64)
+      # 1. Linux Desktop & JDK prerequisites
+      install_linux_and_jdk_deps
 
-  # 3. Official Flutter SDK (~/development/flutter)
-  install_flutter_sdk
+      # 2. Google Chrome for Flutter Web target
+      install_google_chrome
 
-  # 4. Official Android SDK Command-line Tools & packages (~/Android/Sdk)
-  install_android_sdk
+      # 3. Official Flutter SDK (~/development/flutter)
+      install_flutter_sdk
 
-  if [[ "$CLI_SETUP_DRY_RUN" == "0" ]]; then
-    log_ok "Flutter environment ready: $("$FLUTTER_ROOT/bin/flutter" --version | sed -n '1p')"
-  fi
+      # 4. Official Android SDK Command-line Tools & packages (~/Android/Sdk)
+      install_android_sdk
+
+      if [[ "$CLI_SETUP_DRY_RUN" == "0" ]]; then
+        log_ok "Flutter environment ready: $("$FLUTTER_ROOT/bin/flutter" --version | sed -n '1p')"
+      fi
+      ;;
+    arm64)
+      # 1. Linux Desktop ARM64 prerequisites
+      install_linux_arm64_deps
+
+      # 2. Google Chrome (official Linux arm64 APT) for Flutter Web target
+      install_google_chrome
+
+      # 3. Official Flutter SDK via stable branch (bootstraps native linux-arm64 Dart SDK)
+      install_flutter_sdk_arm64
+      ;;
+    *)
+      die "Unsupported architecture for Flutter Linux setup: $arch (supported: amd64, arm64)"
+      ;;
+  esac
 }
 
 main "$@"
