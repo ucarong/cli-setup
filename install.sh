@@ -84,6 +84,11 @@ print_next_steps() {
   fi
 
   if [[ "$platform" == "wsl" ]] \
+    && _contains_in_array "ssh" ${executed_tools[@]+"${executed_tools[@]}"}; then
+    steps+=("Allow your SSH TCP port in Windows Hyper-V Firewall (New-NetFirewallHyperVRule) & router port forwarding for external access")
+  fi
+
+  if [[ "$platform" == "wsl" ]] \
     && _contains_in_array "wsl-network" ${executed_tools[@]+"${executed_tools[@]}"}; then
     local wsl_net_mode=""
     if command -v wslinfo >/dev/null 2>&1; then
@@ -110,6 +115,13 @@ print_next_steps() {
       steps+=("Create ~/.config/cli-setup/zellij-ntfy.env (NTFY_BASE_URL, NTFY_URL=http://127.0.0.1:2586/zellij, NTFY_TOKEN, ZELLIJ_WEB_URL) & restart zellij-ntfy.service")
     elif ! grep -Fq "NTFY_TOKEN=" "$HOME/.config/cli-setup/zellij-ntfy.env" 2>/dev/null; then
       steps+=("Switch ~/.config/cli-setup/zellij-ntfy.env to local ntfy (NTFY_URL=http://127.0.0.1:2586/zellij + NTFY_TOKEN + NTFY_BASE_URL) & restart zellij-ntfy.service for Markdown + two-way reply")
+    fi
+  fi
+
+  if [[ "$platform" == "wsl" ]] \
+    && _contains_in_array "wol" ${executed_tools[@]+"${executed_tools[@]}"}; then
+    if [[ ! -f "$HOME/.config/cli-setup/wol-hosts.conf" ]]; then
+      steps+=("wol-wake --add <name> <mac> <broadcast_ip>  # Register a LAN PC locally (never committed to Git), then wake with: wol-wake <name>")
     fi
   fi
 

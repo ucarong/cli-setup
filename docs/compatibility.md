@@ -20,8 +20,8 @@
 
 | 날짜 | 플랫폼 | OS / Arch | `gh` | `agy` | `rust` / `flutter` | `nu` | `zellij` | `hx` | `zoxide` / `yazi` / `sk` / `atuin` | 테스트 결과 / 비고 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 2026-12-12 | `ubuntu` | Ubuntu 26.04.1 LTS / amd64 | 2.107.0 | 1.5.30 / codex 0.177.3 / chatgpt 26.1209.32027 | 1.100.1 / 3.50.3 | 0.117.0 | 0.46.1 | 25.07.1 | 0.11.0 / 26.9.1 / 5.9.0 / 18.28.0 | 15/15 전 도구 공식 권장 방식 + `flutter doctor` 0 issues + `korean-input` (`ibus-hangul 1.5.5-3`) 통과 |
-| 2026-12-20 | `wsl` | Ubuntu 26.04.1 LTS / arm64 | 2.108.0 | 1.6.1 / codex 0.179.0 | 1.100.1 / 3.50.3 | 0.117.0 | 0.46.1 | 25.07.1 | 0.11.0 / 26.9.1 / 5.9.0 / 18.29.0 | **16/16 전 도구 통과** (`chatgpt` 제외, `wsl-network` + `ntfy-server` + `zellij-ntfy 0.2.0` `append`, WSL Zellij Web 오버라이드, `flutter` 아키텍처 자동 분기 + 공식 Chrome `arm64` APT `159.0.8154.112`) |
+| 2026-12-12 | `ubuntu` | Ubuntu 26.04.1 LTS / amd64 | 2.107.0 | 1.5.30 / codex 0.177.3 / chatgpt 26.1209.32027 | 1.100.1 / 3.50.3 | 0.117.0 | 0.46.1 | 25.07.1 | 0.11.0 / 26.9.1 / 5.9.0 / 18.28.0 | 15/15 전 도구 공식 권장 방식 + `flutter doctor` 0 issues + `korean-input` (`ibus-hangul 1.5.5-3`) 통과 *(참고: `ssh`는 `optional` 미검증 상태 — 직접 검증 후 기본 등록 예정)* |
+| 2026-12-25 | `wsl` | Ubuntu 26.04.1 LTS / arm64 | 2.108.0 | 1.6.1 / codex 0.179.0 | 1.100.1 / 3.50.3 | 0.117.0 | 0.46.1 | 25.07.1 | 0.11.0 / 26.9.1 / 5.9.0 / 18.29.0 | **WSL `arm64` 검증** (`chatgpt` 제외, `ssh` + `wsl-network` + `ntfy-server 2.38.4` + `zellij-ntfy 0.2.0` + `wol` `append`, WSL Zellij Web 오버라이드, `flutter` 아키텍처 자동 분기 + 공식 Chrome `arm64` APT `159.0.8154.112`) |
 
 ---
 
@@ -50,3 +50,11 @@
   - `platforms/wsl/scripts/72-ntfy-server.sh`가 공식 `ntfy` APT 저장소로 서버를 설치하고 `/etc/ntfy/server.yml`을 `:2586`, `behind-proxy: true`, `auth-default-access: "deny-all"`, `enable-login: true`로 구성해 `systemd` 상시 실행함(Android 직접 WebSocket 푸시 지원, `ntfy.sh` 미경유).
   - `platforms/wsl/tools/zellij-ntfy` Rust 브리지가 로컬 `ntfy` 서버(`http://127.0.0.1:2586/<토픽>`)로 `NeedsYou`/`Done`/`Failed` 마크다운 요약 리포트(`Markdown: yes` + `Click: <ZELLIJ_WEB_URL>/<세션>`)를 전송하고, 인증된 스마트폰 입력 메시지를 `<토픽>/json` 스트림으로 받아 허용된 에이전트 패인(`agy`/`codex`)에 `write-chars -p` + Enter로 전달함(`ntfy.sh` 공용 서버나 토큰 미설정 시 자동 차단).
   - `NTFY_BASE_URL`, `NTFY_URL`, `NTFY_TOKEN`, `ZELLIJ_WEB_URL`은 저장소 밖 `~/.config/cli-setup/zellij-ntfy.env`(`chmod 600`)에 로컬 보관.
+- **OpenSSH 서버 (`ssh`)**:
+  - `common/scripts/65-ssh.sh`가 `openssh-server` 설치 및 `/etc/ssh/sshd_config.d/90-cli-setup.conf` 적용 후 `sshd -t` 검증과 `systemctl daemon-reload && systemctl restart ssh.socket`으로 Ubuntu 24.04+/26.04+ `ssh.socket` 포트를 자동 동기화함.
+  - 커스텀 포트는 Git에 넣지 않고 `SSH_PORT=<포트>` 또는 `~/.config/cli-setup/ssh.env`(로컬) / 기존 `sshd_config` 값을 자동 유지함.
+  - **WSL**: `append` 기본 포함 (외부 접속 시 Windows Hyper-V 방화벽 TCP 인바운드 + 공유기 포트포워딩 필요).
+    - **PC Ubuntu**: 현재 **`optional` (미검증)** 상태 — 사용자가 `bash install.sh --only ssh`로 직접 검증 완료 후 기본 등록으로 승격 예정.
+- **Wake-on-LAN 송신 (`wol` on WSL)**:
+  - `platforms/wsl/scripts/80-wol.sh`가 공식 APT `wakeonlan`과 `~/.local/bin/wol-wake` 헬퍼를 설치해 WSL2 Mirrored 네트워킹 환경에서 같은 LAN의 원격 PC(예: PC Ubuntu) 전원을 원격으로 켤 수 있게 함.
+  - 대상 MAC 주소와 서브넷 브로드캐스트 IP는 저장소에 절대 커밋하지 않고 기기별 `~/.config/cli-setup/wol-hosts.conf`(`chmod 600`)에 로컬 보관(`wol-wake --add <name> <mac> <broadcast_ip>` / `wol-wake <name>`).

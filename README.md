@@ -16,9 +16,9 @@
 
 | 플랫폼 | OS / 아키텍처 | 기본 설치 결과 | 비고 |
 | :--- | :--- | :--- | :--- |
-| **`ubuntu`** | Ubuntu 26.04.1 LTS / `amd64` | **15/15 통과** *(2026-12-12)* | `flutter doctor` 전 항목(Linux/Web/Android) + `korean-input` + 선택 모듈 `wol` |
+| **`ubuntu`** | Ubuntu 26.04.1 LTS / `amd64` | **15/15 통과** *(2026-12-12)* | `flutter doctor` 전 항목(Linux/Web/Android) + `korean-input` + 선택 모듈 `wol`, `ssh`(미검증) |
 | **`cortex`** | Ubuntu 26.04.1 LTS / `arm64` | **13/13 통과** *(2026-12-14)* | `chatgpt` 제외, `flutter`·`zoxide`·`yazi`·`nushell` 동적(`glibc`) ARM64 `override` + `ldd` 자동 검증 |
-| **`wsl`** | Ubuntu 26.04.1 LTS / `arm64` | **16/16 통과** *(2026-12-20)* | `chatgpt` 제외, `wsl-network` + `ntfy-server` + `zellij-ntfy`(Rust 양방향 브리지) `append`, `amd64`/`arm64` 동적 감지, `flutter doctor` Linux/Web 통과 |
+| **`wsl`** | Ubuntu 26.04.1 LTS / `arm64` | **18/18 구성** *(2026-12-25)* | `chatgpt` 제외, `ssh` + `wsl-network` + `ntfy-server` + `zellij-ntfy` + `wol`(송신) `append`, `amd64`/`arm64` 동적 감지 |
 
 자세한 버전 기록은 [docs/compatibility.md](docs/compatibility.md)를 참고하세요.
 
@@ -82,7 +82,8 @@ cli-setup/
 │   │   ├── 45-yazi.sh      # Yazi (yazi, ya) - 공식 APT + 미리보기 5종 (Cortex는 소스 동적 override)
 │   │   ├── 50-atuin.sh     # Atuin - 공식 인스톨러 + ~/.atuin/init.nu (Bash/Nu Ctrl+R)
 │   │   ├── 55-nushell.sh   # Nushell (nu) - 공식 APT + config.nu/env.nu (Cortex는 GNU 릴리스 override)
-│   │   └── 60-zellij.sh    # Zellij - 공식 GNU 릴리스 바이너리 + config.kdl + zellij-smart
+│   │   ├── 60-zellij.sh    # Zellij - 공식 GNU 릴리스 바이너리 + config.kdl + zellij-smart
+│   │   └── 65-ssh.sh       # OpenSSH Server (sshd) - APT + drop-in + ssh.socket 동기화 (WSL 기본, Ubuntu optional 미검증)
 │   └── dotfiles/
 │       ├── bash/           # cli-setup.bashrc (PATH, EDITOR=hx, zoxide, atuin, zellij-smart)
 │       ├── nushell/        # config.nu, env.nu
@@ -151,6 +152,11 @@ bash install.sh --platform wsl --plan
 # Zellij 자동 시작을 잠시 끄고 일반 Bash로 진입하고 싶을 때
 CLI_SETUP_NO_ZELLIJ=1 bash
 
+# WSL에서 원격 PC Wake-on-LAN 등록 및 전원 켜기 (MAC/IP는 ~/.config/cli-setup/wol-hosts.conf에 로컬 저장)
+wol-wake --add ubuntu <MAC주소> <브로드캐스트IP>
+wol-wake --list
+wol-wake ubuntu
+
 # 설치 검증 및 호환성 문서용 Markdown 표 출력
 bash verify.sh
 bash verify.sh --markdown
@@ -177,7 +183,8 @@ bash verify.sh --markdown
 | **`nushell`** | **공통**: 공식 Gemfury APT 저장소<br>**Cortex (`override`)**: 공식 GitHub Releases `aarch64-unknown-linux-gnu.tar.gz` | `buffer_editor="hx"`, `PATH`, Zoxide/Atuin 연동 *(Cortex `nu()` `/home` 정규화 포함)* |
 | **`zellij`** | 공식 Pre-built GNU 바이너리 (`~/.local/bin/zellij`) | `unlock-first` + `locked` 모드, `scrollback_editor="hx"`, `zellij-smart` 자동 연결 *(WSL은 `dotfiles/zellij/config.kdl` 오버라이드로 Web 서버 `0.0.0.0:8082` + `attention` 추적 활성화)* |
 | **`korean-input`** | *(Ubuntu 전용 `append`)* APT `ibus-hangul` + `ko_KR.UTF-8` + GNOME `gsettings` | 영어 UI·홈 폴더 유지 + 한영키(오른쪽 Alt)/한자키(오른쪽 Ctrl) 매핑 |
-| **`wol`** | *(Ubuntu 전용 `optional`)* `ethtool` + Netplan drop-in(`/etc/netplan/90-cli-setup-wol.yaml`) | 재부팅 후에도 유지되는 Wake-on-LAN(`g`) 설정 (`--only wol` 또는 `--with wol`) |
+| **`wol`** | **Ubuntu (`optional`)**: `ethtool` + Netplan drop-in(`/etc/netplan/90-cli-setup-wol.yaml`) 수신 설정<br>**WSL (`append`)**: APT `wakeonlan` + `~/.local/bin/wol-wake` 송신 헬퍼 | Ubuntu는 재부팅 후에도 유지되는 WoL(`g`) 수신, WSL은 로컬 `~/.config/cli-setup/wol-hosts.conf`(Git 미포함)에 호스트를 등록해 원격 PC 전원 기동 |
+| **`ssh`** | *(WSL `append` / Ubuntu `optional` 미검증)* APT `openssh-server` + `/etc/ssh/sshd_config.d/90-cli-setup.conf` | Ubuntu 24.04+/26.04+ `ssh.socket` 포트 자동 동기화 *(커스텀 포트는 `~/.config/cli-setup/ssh.env` 또는 `SSH_PORT`로 로컬 분리; Ubuntu는 직접 검증 후 기본 등록 예정)* |
 | **`wsl-network`** | *(WSL 전용 `append`)* Windows `%USERPROFILE%\.wslconfig` 안전 병합 | Mirrored Networking (`networkingMode=mirrored`, `dnsTunneling`, `autoProxy`, `hostAddressLoopback`) — Windows와 IP·포트 공유 |
 | **`ntfy-server`** | *(WSL 전용 `append`)* 공식 `ntfy` APT 저장소 + `/etc/ntfy/server.yml` + `systemd` | 자체 호스팅 푸시 서버 (`:2586`, `behind-proxy: true`, `auth-default-access: deny-all`, Android WebSocket 직접 푸시) |
 | **`zellij-ntfy`** | *(WSL 전용 `append`)* 내장 Rust 브리지(`platforms/wsl/tools/zellij-ntfy`) + `systemd --user` | Zellij `NeedsYou`/`Done`/`Failed` 마크다운 요약 푸시 + 인증 기반 양방향 메시지 입력(`@agy`/`@codex`/`/status`) *(설정은 `~/.config/cli-setup/zellij-ntfy.env` 로컬 분리)* |

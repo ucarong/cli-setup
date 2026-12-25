@@ -72,6 +72,10 @@ codex login
 
 # 5) Atuin 히스토리 동기화 (자체 서버는 ~/.config/atuin/config.toml의 sync_address 설정)
 atuin login -u <사용자명> && atuin sync
+
+# 6) (WSL) 원격 PC Wake-on-LAN 로컬 등록 및 실행 (MAC/IP는 Git 미포함, ~/.config/cli-setup/wol-hosts.conf 저장)
+wol-wake --add ubuntu <MAC주소> <브로드캐스트IP>
+wol-wake ubuntu
 ```
 
 ## 6. 설치 검증 및 버전 스냅샷 생성

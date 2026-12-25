@@ -79,3 +79,10 @@ Cortex에서 `/home`은 `$HOME`(`.../files/cortex/home`)의 bind mount인데, Ze
 Windows Terminal의 이전 탭 자동 복원 등으로 두 개 이상의 셸이 수 밀리초 간격으로 동시에 열리면, 두 Zellij 클라이언트가 동시에 서버를 띄우다 한쪽 클라이언트가 `FirstClientConnected`를 보내지 못하고 종료되면서 초기화가 끝나지 않은 좀비 세션이 남을 수 있습니다. 이후 새 터미널의 `zellij-smart`가 해당 세션을 detached 세션으로 오인해 계속 attach를 시도하면서 오류가 반복됩니다.
 
 - **해결 방법**: [zellij-smart](../common/dotfiles/zellij/zellij-smart)가 `flock`으로 동시 기동 경쟁을 직렬화하고, 클라이언트가 0개인 세션은 `action query-tab-names`로 정상 초기화 여부를 확인한 뒤 응답 없는 좀비 세션을 `zellij delete-session --force`로 자동 정리하고 새 세션으로 진입합니다.
+
+## 11. Ubuntu 24.04/26.04 또는 WSL에서 SSH 커스텀 포트로 외부 접속이 안 될 때
+
+1. **Ubuntu `ssh.socket` 포트 미동기화**: Ubuntu 24.04+/26.04+는 `ssh.socket` 소켓 활성화를 사용하므로 `/etc/ssh/sshd_config`의 `Port`만 바꾸고 `systemctl restart ssh`를 실행해도 여전히 22번 포트로 리스닝합니다.
+   - `sudo systemctl daemon-reload && sudo systemctl restart ssh.socket` 실행 (또는 `bash install.sh --only ssh` 실행 시 자동 동기화) 후 `ss -tlnp`로 실제 포트 리스닝 여부를 확인하세요.
+2. **WSL2 Mirrored 모드의 Windows Hyper-V 방화벽 차단**: 일반 Windows 방화벽 규칙이 아닌 **Hyper-V 방화벽 규칙**(`New-NetFirewallHyperVRule -VMCreatorId '{40E0AC32-46A5-438A-A0B2-2B479E8F2E90}'`)으로 해당 TCP 포트의 인바운드를 허용해야 LAN/외부에서 접속됩니다.
+3. **외부 인터넷 접속 시**: 공유기에서 해당 포트를 Windows PC의 LAN IP로 포트포워딩하고, Windows 네트워크 프로필이 `개인(Private)`인지 확인하세요.
