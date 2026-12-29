@@ -23,6 +23,7 @@ for dir in [
     ($env.HOME | path join ".local" "bin")
     ($env.HOME | path join ".cargo" "bin")
     ($env.HOME | path join ".atuin" "bin")
+    ($env.HOME | path join ".opencode" "bin")
     ($env.HOME | path join "development" "flutter" "bin")
     ($env.HOME | path join "Android" "Sdk" "cmdline-tools" "latest" "bin")
     ($env.HOME | path join "Android" "Sdk" "platform-tools")

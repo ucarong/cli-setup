@@ -50,7 +50,8 @@ _local_cfg_read_env_value() {
 }
 
 local_cfg_list_targets() {
-  local opencode_auth="$HOME/.config/agy-companion/auth/opencode-go.json"
+  local opencode_auth="$HOME/.local/share/opencode/auth.json"
+  local opencode_db="$HOME/.local/share/opencode/opencode.db"
   local ntfy_env="$HOME/.config/cli-setup/zellij-ntfy.env"
   local wol_hosts="$HOME/.config/cli-setup/wol-hosts.conf"
 
@@ -58,7 +59,9 @@ local_cfg_list_targets() {
   local st_ntfy="not configured"
   local st_wol="not configured"
 
-  [[ -s "$opencode_auth" ]] && st_opencode="configured"
+  if [[ -s "$opencode_auth" || -s "$opencode_db" ]]; then
+    st_opencode="configured"
+  fi
   [[ -s "$ntfy_env" ]] && st_ntfy="configured"
   if [[ -s "$wol_hosts" ]] && grep -Eqv '^[[:space:]]*(#|$)' "$wol_hosts" 2>/dev/null; then
     st_wol="configured"
@@ -67,7 +70,7 @@ local_cfg_list_targets() {
   log_section "Local Private Config Targets (--add)"
   printf "  %-14s %-16s %s\n" "TARGET" "STATUS" "DESCRIPTION"
   printf "  %-14s %-16s %s\n" "--------------" "----------------" "----------------------------------------------"
-  printf "  %-14s %-16s %s\n" "opencode" "$st_opencode" "OpenCode Go API key for agy-companion (hidden prompt)"
+  printf "  %-14s %-16s %s\n" "opencode" "$st_opencode" "Authenticate OpenCode CLI provider/API key (interactive)"
   printf "  %-14s %-16s %s\n" "zellij-ntfy" "$st_ntfy" "ntfy URL, token (hidden), and Zellij Web URL"
   printf "  %-14s %-16s %s\n" "wol" "$st_wol" "Wake-on-LAN host alias, MAC, and broadcast IP"
   printf "\n"
@@ -79,66 +82,17 @@ local_cfg_list_targets() {
 
 local_cfg_add_opencode() {
   _local_cfg_require_tty
-  command -v jq >/dev/null 2>&1 || die "'jq' is required. Run: bash install.sh --only base"
-
-  local config_dir="$HOME/.config/agy-companion"
-  local auth_dir="$config_dir/auth"
-  local auth_file="$auth_dir/opencode-go.json"
-
-  log_section "Add OpenCode Go API Key (agy-companion)"
-  log_info "Input is hidden and will NOT be saved in Bash/Nushell/Atuin history."
-  if [[ -f "$auth_file" ]]; then
-    log_info "Existing auth file detected: $auth_file (will be updated safely)"
+  ensure_local_bin_in_path
+  if [[ -d "$HOME/.opencode/bin" ]] && [[ ":$PATH:" != *":$HOME/.opencode/bin:"* ]]; then
+    export PATH="$HOME/.opencode/bin:$PATH"
   fi
 
-  local api_key=""
-  printf "OpenCode API Key: " >&2
-  IFS= read -rs api_key
-  printf "\n" >&2
+  command -v opencode >/dev/null 2>&1 \
+    || die "'opencode' not found. Run: bash install.sh --only opencode"
 
-  api_key="$(_local_cfg_trim "$api_key")"
-  if [[ -z "$api_key" ]]; then
-    die "Empty API key; aborted without making changes."
-  fi
-
-  mkdir -p "$auth_dir"
-  chmod 700 "$config_dir" "$auth_dir"
-
-  local tmp_file
-  tmp_file="$(mktemp)"
-  chmod 600 "$tmp_file"
-  jq -n --arg key "$api_key" '{schema_version: 1, api_key: $key}' > "$tmp_file"
-  unset api_key
-
-  install -m 600 "$tmp_file" "$auth_file"
-  rm -f "$tmp_file"
-  log_ok "Saved OpenCode Go API key to $auth_file (mode 600)"
-
-  if command -v systemctl >/dev/null 2>&1 \
-    && systemctl --user list-unit-files agy-companion.service >/dev/null 2>&1; then
-    if systemctl --user restart agy-companion.service 2>/dev/null; then
-      local i ready=0
-      for i in $(seq 1 20); do
-        if curl -fsS http://127.0.0.1:24141/health >/dev/null 2>&1; then
-          ready=1
-          break
-        fi
-        sleep 0.5
-      done
-      if [[ "$ready" == "1" ]]; then
-        log_ok "Restarted agy-companion.service (http://127.0.0.1:24141/health OK)"
-      else
-        log_warn "Restarted agy-companion.service, but /health did not respond yet."
-      fi
-    else
-      log_warn "Could not restart agy-companion.service automatically."
-    fi
-  fi
-
-  printf "\n"
-  log_info "Verify with:"
-  printf "  agy-companion doctor\n"
-  printf "  agy-go\n"
+  log_section "Authenticate OpenCode CLI (Interactive)"
+  log_info "Delegating to 'opencode auth login' so credentials stay out of shell history."
+  opencode auth login
 }
 
 local_cfg_add_zellij_ntfy() {
@@ -263,7 +217,7 @@ run_add_local_config() {
     list|-l|--list|"")
       local_cfg_list_targets
       ;;
-    opencode|opencode-go|opencode-key|agy-companion)
+    opencode|opencode-go|opencode-key)
       local_cfg_add_opencode
       ;;
     zellij-ntfy|ntfy)

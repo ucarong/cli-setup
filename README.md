@@ -18,7 +18,7 @@
 | :--- | :--- | :--- | :--- |
 | **`ubuntu`** | Ubuntu 26.04.1 LTS / `amd64` | **15/15 통과** *(2026-12-12)* | `flutter doctor` 전 항목(Linux/Web/Android) + `korean-input` + 선택 모듈 `wol`, `ssh`(미검증) |
 | **`cortex`** | Ubuntu 26.04.1 LTS / `arm64` | **13/13 통과** *(2026-12-14)* | `chatgpt` 제외, `flutter`·`zoxide`·`yazi`·`nushell` 동적(`glibc`) ARM64 `override` + `ldd` 자동 검증 |
-| **`wsl`** | Ubuntu 26.04.1 LTS / `arm64` | **19/19 통과** *(2026-12-29)* | `chatgpt` 제외, `ssh` + `wsl-network` + `ntfy-server` + `zellij-ntfy` + `wol` + `agy-companion`(`agy-go`) `append`, `amd64`/`arm64` 동적 감지 |
+| **`wsl`** | Ubuntu 26.04.1 LTS / `arm64` | **19/19 통과** *(2026-12-29)* | `chatgpt` 제외, `opencode` 공통 상속 + `ssh`/`wsl-network`/`ntfy-server`/`zellij-ntfy`/`wol` `append`, `amd64`/`arm64` 동적 감지 |
 
 자세한 버전 기록은 [docs/compatibility.md](docs/compatibility.md)를 참고하세요.
 
@@ -75,6 +75,7 @@ cli-setup/
 │   │   ├── 10-gh.sh        # GitHub CLI (gh) - 공식 APT 저장소
 │   │   ├── 15-agy.sh       # Google Antigravity CLI (agy) - 공식 스크립트 + Ubuntu AppArmor 프로파일
 │   │   ├── 16-codex.sh     # OpenAI Codex CLI (codex) - 공식 독립 스크립트 + Ubuntu AppArmor 프로파일
+│   │   ├── 18-opencode.sh  # OpenCode CLI (opencode v2) - 공식 독립 설치 스크립트 (전 플랫폼 공통)
 │   │   ├── 17-chatgpt.sh   # ChatGPT Desktop GUI - 공식 .deb (WSL/Cortex 제외)
 │   │   ├── 20-rust.sh      # Rust (rustup, rustc, cargo) + build-essential
 │   │   ├── 25-flutter.sh   # Flutter SDK + Linux Desktop + Web + Android SDK (Cortex는 ARM64 override)
@@ -93,7 +94,7 @@ cli-setup/
 ├── platforms/              # [.dts] 플랫폼별 Override (요약: platforms/README.md)
 │   ├── README.md           # 플랫폼별 정책 비교표 및 Override 가이드
 │   ├── ubuntu/             # PC Ubuntu Override (70-korean-input.sh, optional 80-wol.sh)
-│   ├── wsl/                # WSL Override (chatgpt disable, ssh, wsl-network, ntfy-server, zellij-ntfy, wol, agy-companion)
+│   ├── wsl/                # WSL Override (chatgpt disable, ssh, wsl-network, ntfy-server, zellij-ntfy, wol)
 │   └── cortex/             # Android Cortex ARM64 Override (상세: platforms/cortex/README.md)
 │       ├── README.md       # Cortex 동적 링크(LD_PRELOAD), bind mount, 키바인딩 운영 가이드
 │       ├── profile.conf    # chatgpt disable + flutter/zoxide/yazi/nushell override
@@ -162,7 +163,7 @@ CLI_SETUP_NO_ZELLIJ=1 bash
 
 # 민감정보·로컬 전용 설정 추가 (셸 히스토리에 남지 않는 대화형 숨김 입력, mode 600)
 bash install.sh --add list            # 등록 가능한 항목 및 설정 상태 확인
-bash install.sh --add opencode        # OpenCode Go API 키 등록 (agy-companion)
+bash install.sh --add opencode        # OpenCode CLI 로그인/API 키 등록 (opencode auth login)
 bash install.sh --add zellij-ntfy     # ntfy URL/토큰 및 Zellij Web URL 등록
 bash install.sh --add wol             # 원격 PC MAC/브로드캐스트 IP 로컬 등록
 
@@ -186,6 +187,7 @@ bash verify.sh --markdown
 | **`gh`** | GitHub 공식 APT 저장소 (`amd64`/`arm64`) | 최신 안정 버전 (`GH_VERSION` 롤백 지원) |
 | **`agy`** | 공식 설치 스크립트 (`~/.local/bin/agy`) | `~/.local/bin` `PATH` 자동 등록, Ubuntu 24.04+/26.04+ AppArmor `userns` 프로파일 자동 관리 |
 | **`codex`** | OpenAI 공식 독립 설치 스크립트 (`~/.local/bin/codex`) | Node.js 불필요 (`amd64`/`arm64`), Ubuntu AppArmor `userns` 프로파일 자동 관리 |
+| **`opencode`** | 공식 v2 독립 설치 스크립트 (`https://opencode.ai/v2/install`, `--no-modify-path`) | `~/.opencode/bin/opencode` (`amd64`/`arm64`, 전 플랫폼 공통), Bash/Nushell `PATH` 자동 등록, 인증은 `opencode auth login` 또는 `/connect`로 로컬 보관 |
 | **`chatgpt`** | OpenAI 공식 Linux `.deb` (자동 APT 저장소 등록) | ChatGPT Desktop GUI *(WSL/Cortex에서는 `disable`)* |
 | **`rust`** | 공식 `rustup` (`https://sh.rustup.rs`) + `build-essential` | 최신 `stable` 툴체인 (`rustc`, `cargo`, `rustfmt`, `clippy`) |
 | **`flutter`** | **공통 (`amd64`/`arm64` 자동 분기)**:<br>• `amd64`: 공식 `.tar.xz` + Chrome + Android SDK + Linux 툴체인<br>• `arm64`: 공식 `git clone -b stable` + Chrome `arm64` APT + Linux 툴체인<br>**Cortex (`override`)**: `git clone -b stable` + `dart` 동적 링크(`ldd`) 검증 | `~/development/flutter` 자동 `PATH` 등록, `amd64`/`arm64`별 `verify.sh` 조건 자동 분기 |
@@ -198,7 +200,6 @@ bash verify.sh --markdown
 | **`zellij`** | 공식 Pre-built GNU 바이너리 (`~/.local/bin/zellij`) | `unlock-first` + `locked` 모드, `scrollback_editor="hx"`, `zellij-smart` 자동 연결 *(WSL은 `dotfiles/zellij/config.kdl` 오버라이드로 Web 서버 `0.0.0.0:8082` + `attention` 추적 활성화)* |
 | **`korean-input`** | *(Ubuntu 전용 `append`)* APT `ibus-hangul` + `ko_KR.UTF-8` + GNOME `gsettings` | 영어 UI·홈 폴더 유지 + 한영키(오른쪽 Alt)/한자키(오른쪽 Ctrl) 매핑 |
 | **`wol`** | **Ubuntu (`optional`)**: `ethtool` + Netplan drop-in(`/etc/netplan/90-cli-setup-wol.yaml`) 수신 설정<br>**WSL (`append`)**: APT `wakeonlan` + `~/.local/bin/wol-wake` 송신 헬퍼 | Ubuntu는 재부팅 후에도 유지되는 WoL(`g`) 수신, WSL은 로컬 `~/.config/cli-setup/wol-hosts.conf`(Git 미포함)에 호스트를 등록해 원격 PC 전원 기동 |
-| **`agy-companion`** | *(WSL 전용 `append`)* 공식 GitHub Releases 프리빌드(`amd64`/`arm64`, Node 불필요) + `systemd --user` (`127.0.0.1:24141`) | OpenCode Go(`deepseek-v4.1-flash~emax`, `glm-5.3~emax`) 프록시 + Bash/Nushell 공통 `agy-go` 실행기 (기존 Google `agy`와 완전 분리, API 키는 `~/.config/agy-companion/auth/opencode-go.json` 로컬 보관) |
 | **`ssh`** | *(WSL `append` / Ubuntu `optional` 미검증)* APT `openssh-server` + `/etc/ssh/sshd_config.d/90-cli-setup.conf` | Ubuntu 24.04+/26.04+ `ssh.socket` 포트 자동 동기화 *(커스텀 포트는 `~/.config/cli-setup/ssh.env` 또는 `SSH_PORT`로 로컬 분리; Ubuntu는 직접 검증 후 기본 등록 예정)* |
 | **`wsl-network`** | *(WSL 전용 `append`)* Windows `%USERPROFILE%\.wslconfig` 안전 병합 | Mirrored Networking (`networkingMode=mirrored`, `dnsTunneling`, `autoProxy`, `hostAddressLoopback`) — Windows와 IP·포트 공유 |
 | **`ntfy-server`** | *(WSL 전용 `append`)* 공식 `ntfy` APT 저장소 + `/etc/ntfy/server.yml` + `systemd` | 자체 호스팅 푸시 서버 (`:2586`, `behind-proxy: true`, `auth-default-access: deny-all`, Android WebSocket 직접 푸시) |
@@ -225,7 +226,7 @@ bash verify.sh --markdown
 - [x] **4단계**: Helix(`hx`) 및 `runtime` 설치, 기본 에디터 통합
 - [x] **5단계**: Yazi, Skim, Zoxide, Atuin 설치 및 Bash/Nushell 공유 연동
 - [x] **6단계 (진행 중)**: Rust + Flutter 개발 환경 구축 완료 (Ubuntu `amd64` + Cortex `arm64`) / Python 개발 환경 확장 예정
-- [x] **7단계**: Codex CLI + `agy-companion` OpenCode Go (`agy-go`: `deepseek-v4.1-flash~emax`, `glm-5.3~emax`) 설치·실측 검증 완료
+- [x] **7단계**: Codex CLI + OpenCode CLI (`opencode` v2) 구성 완료
 - [ ] **8단계**: FFmpeg 및 영상 편집 환경 확장
 - [ ] **9단계**: 3D 에셋 제작 환경
 - [x] **10단계**: Ubuntu 26.04(15/15) · Cortex 26.04 ARM64(13/13) · WSL 26.04 ARM64(19/19) 전 플랫폼 전체 설치·멱등성 검증 완료

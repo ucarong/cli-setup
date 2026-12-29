@@ -185,6 +185,7 @@ ensure_local_bin_in_path() {
   for extra_bin in \
     "$HOME/.cargo/bin" \
     "$HOME/.atuin/bin" \
+    "$HOME/.opencode/bin" \
     "$HOME/development/flutter/bin" \
     "$HOME/Android/Sdk/cmdline-tools/latest/bin" \
     "$HOME/Android/Sdk/platform-tools"; do

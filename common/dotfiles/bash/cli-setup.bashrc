@@ -20,6 +20,7 @@ for _cli_bin in \
   "$HOME/.local/bin" \
   "$HOME/.cargo/bin" \
   "$HOME/.atuin/bin" \
+  "$HOME/.opencode/bin" \
   "$HOME/development/flutter/bin" \
   "$HOME/Android/Sdk/cmdline-tools/latest/bin" \
   "$HOME/Android/Sdk/platform-tools"; do

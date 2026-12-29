@@ -34,9 +34,9 @@ verify_shells_parity() {
 
   log_section "Verifying Bash & Nushell Parity ($platform / $arch)"
 
-  local -a cmds=(gh agy codex rustc cargo flutter hx zoxide sk yazi atuin nu zellij zellij-smart)
+  local -a cmds=(gh agy codex opencode rustc cargo flutter hx zoxide sk yazi atuin nu zellij zellij-smart)
   if [[ "$platform" == "wsl" ]]; then
-    cmds+=(agy-go agy-companion wol-wake zellij-ntfy)
+    cmds+=(wol-wake zellij-ntfy)
   fi
 
   # 1. Bash interactive shell check
@@ -268,6 +268,7 @@ main() {
     "$HOME/.local/bin" \
     "$HOME/.cargo/bin" \
     "$HOME/.atuin/bin" \
+    "$HOME/.opencode/bin" \
     "$HOME/development/flutter/bin" \
     "$HOME/Android/Sdk/cmdline-tools/latest/bin" \
     "$HOME/Android/Sdk/platform-tools"; do

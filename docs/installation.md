@@ -86,7 +86,7 @@ codex login
 atuin login -u <사용자명> && atuin sync
 
 # 6) (WSL) 민감정보·로컬 전용 설정 추가 (숨김 입력, 셸 히스토리/Git 미저장)
-bash install.sh --add opencode        # OpenCode Go API 키 등록 (agy-companion)
+bash install.sh --add opencode        # OpenCode CLI 인증 (opencode auth login)
 bash install.sh --add zellij-ntfy     # ntfy URL/토큰 및 Zellij Web URL 등록
 bash install.sh --add wol             # 원격 PC Wake-on-LAN MAC/브로드캐스트 IP 등록
 wol-wake ubuntu

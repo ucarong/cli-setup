@@ -20,6 +20,7 @@ _upd_export_paths() {
     "$HOME/.local/bin" \
     "$HOME/.cargo/bin" \
     "$HOME/.atuin/bin" \
+    "$HOME/.opencode/bin" \
     "$HOME/development/flutter/bin" \
     "$HOME/Android/Sdk/cmdline-tools/latest/bin" \
     "$HOME/Android/Sdk/platform-tools"; do
@@ -306,10 +307,10 @@ _upd_check_one_tool() {
         result="$(_upd_check_apt_pkg ethtool)"
       fi
       ;;
-    agy-companion)
+    opencode)
       local inst=""
-      command -v agy-companion >/dev/null 2>&1 && inst="$(agy-companion --version 2>/dev/null | awk '{print $2}')"
-      result="$(_upd_check_github_tool agy-companion "$inst" "Jacksunwei/agy-companion")"
+      command -v opencode >/dev/null 2>&1 && inst="$(opencode --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | sed -n '1p' || true)"
+      result="$(_upd_check_github_tool opencode "$inst" "anomalyco/opencode")"
       ;;
     wsl-network|korean-input)
       result="local|configured|-"

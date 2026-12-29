@@ -143,10 +143,10 @@ print_next_steps() {
     fi
   fi
 
-  if [[ "$platform" == "wsl" ]] \
-    && _contains_in_array "agy-companion" ${executed_tools[@]+"${executed_tools[@]}"}; then
-    if [[ ! -f "$HOME/.config/agy-companion/auth/opencode-go.json" ]]; then
-      pending+=("bash install.sh --add opencode    # Register OpenCode Go API key (hidden prompt, mode 600)")
+  if _contains_in_array "opencode" ${executed_tools[@]+"${executed_tools[@]}"} \
+    || command -v opencode >/dev/null 2>&1; then
+    if [[ ! -f "$HOME/.local/share/opencode/auth.json" && ! -f "$HOME/.local/share/opencode/opencode.db" ]]; then
+      pending+=("opencode auth login               # Authenticate OpenCode CLI (or: bash install.sh --add opencode)")
     fi
   fi
 
