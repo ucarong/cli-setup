@@ -1,0 +1,15 @@
+{
+  "modelProvider": "gemini",
+  "customModelsConfig": {
+    "customModels": {
+      "deepseek-v4.1-flash-max": {
+        "modelName": "gemini-api://ocgo--deepseek-v4.1-flash~emax",
+        "label": "DeepSeek V4.1 Flash 1214 (Go MAX)"
+      },
+      "glm-5.3-max": {
+        "modelName": "gemini-api://ocgo--glm-5.3~emax",
+        "label": "GLM-5.3 (Go MAX)"
+      }
+    }
+  }
+}

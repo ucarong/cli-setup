@@ -45,12 +45,24 @@ bash install.sh --only wol
 # 전체 기본 설치 + 선택(optional) 모듈 함께 설치
 bash install.sh --with wol
 
-# 이미 설치된 도구를 최신 안정 버전으로 업그레이드
+# 업데이트 가능한 도구 확인 및 선별 업그레이드 (권장)
+bash install.sh update
+bash install.sh update --check        # 업데이트 가능 여부만 확인 (변경 없음)
+bash install.sh update -y             # 확인 없이 바로 업그레이드
+bash install.sh update flutter        # 특정 도구만 확인·업그레이드
+
+# 이미 설치된 도구를 강제로 최신 안정 버전으로 재업그레이드
 bash install.sh --upgrade
 bash install.sh --only agy --upgrade
 
 # 강제 재설치 (예: gh 특정 버전으로 롤백)
 GH_VERSION=2.65.0 bash install.sh --only gh --force
+
+# 민감정보·로컬 전용 설정 대화형 등록 (셸 히스토리/Git 미저장, mode 600)
+bash install.sh --add list
+bash install.sh --add opencode
+bash install.sh --add zellij-ntfy
+bash install.sh --add wol
 ```
 
 ## 5. 설치 후 초기 로그인 (기기별 1회)
@@ -73,8 +85,10 @@ codex login
 # 5) Atuin 히스토리 동기화 (자체 서버는 ~/.config/atuin/config.toml의 sync_address 설정)
 atuin login -u <사용자명> && atuin sync
 
-# 6) (WSL) 원격 PC Wake-on-LAN 로컬 등록 및 실행 (MAC/IP는 Git 미포함, ~/.config/cli-setup/wol-hosts.conf 저장)
-wol-wake --add ubuntu <MAC주소> <브로드캐스트IP>
+# 6) (WSL) 민감정보·로컬 전용 설정 추가 (숨김 입력, 셸 히스토리/Git 미저장)
+bash install.sh --add opencode        # OpenCode Go API 키 등록 (agy-companion)
+bash install.sh --add zellij-ntfy     # ntfy URL/토큰 및 Zellij Web URL 등록
+bash install.sh --add wol             # 원격 PC Wake-on-LAN MAC/브로드캐스트 IP 등록
 wol-wake ubuntu
 ```
 
@@ -82,6 +96,9 @@ wol-wake ubuntu
 
 ```bash
 bash verify.sh
+
+# Bash 및 Nushell 양쪽 셸 설정·환경변수·훅·PATH 동등성 검증
+bash verify.sh --shells
 
 # docs/compatibility.md에 기록할 Markdown 표 출력
 bash verify.sh --markdown

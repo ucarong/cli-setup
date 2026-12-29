@@ -21,7 +21,7 @@
 | 날짜 | 플랫폼 | OS / Arch | `gh` | `agy` | `rust` / `flutter` | `nu` | `zellij` | `hx` | `zoxide` / `yazi` / `sk` / `atuin` | 테스트 결과 / 비고 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | 2026-12-12 | `ubuntu` | Ubuntu 26.04.1 LTS / amd64 | 2.107.0 | 1.5.30 / codex 0.177.3 / chatgpt 26.1209.32027 | 1.100.1 / 3.50.3 | 0.117.0 | 0.46.1 | 25.07.1 | 0.11.0 / 26.9.1 / 5.9.0 / 18.28.0 | 15/15 전 도구 공식 권장 방식 + `flutter doctor` 0 issues + `korean-input` (`ibus-hangul 1.5.5-3`) 통과 *(참고: `ssh`는 `optional` 미검증 상태 — 직접 검증 후 기본 등록 예정)* |
-| 2026-12-25 | `wsl` | Ubuntu 26.04.1 LTS / arm64 | 2.108.0 | 1.6.1 / codex 0.179.0 | 1.100.1 / 3.50.3 | 0.117.0 | 0.46.1 | 25.07.1 | 0.11.0 / 26.9.1 / 5.9.0 / 18.29.0 | **WSL `arm64` 검증** (`chatgpt` 제외, `ssh` + `wsl-network` + `ntfy-server 2.38.4` + `zellij-ntfy 0.2.0` + `wol` `append`, WSL Zellij Web 오버라이드, `flutter` 아키텍처 자동 분기 + 공식 Chrome `arm64` APT `159.0.8154.112`) |
+| 2026-12-29 | `wsl` | Ubuntu 26.04.1 LTS / arm64 | 2.108.0 | 1.6.5 / codex 0.180.0 | 1.101.0 / 3.50.4 | 0.118.0 | 0.46.2 | 25.07.1 | 0.11.0 / 26.9.1 / 5.9.0 / 18.29.0 | **19/19 전 도구 + `install.sh update` 통과** (`chatgpt` 제외, `ssh` + `wsl-network` + `ntfy-server 2.40.0` + `zellij-ntfy 0.2.0` + `wol` + `agy-companion 1.1.0`(`agy-go` DeepSeek/GLM MAX) `append`, WSL Zellij Web 오버라이드, `flutter` 아키텍처 자동 분기 + 공식 Chrome `arm64` APT) |
 
 ---
 
@@ -58,3 +58,6 @@
 - **Wake-on-LAN 송신 (`wol` on WSL)**:
   - `platforms/wsl/scripts/80-wol.sh`가 공식 APT `wakeonlan`과 `~/.local/bin/wol-wake` 헬퍼를 설치해 WSL2 Mirrored 네트워킹 환경에서 같은 LAN의 원격 PC(예: PC Ubuntu) 전원을 원격으로 켤 수 있게 함.
   - 대상 MAC 주소와 서브넷 브로드캐스트 IP는 저장소에 절대 커밋하지 않고 기기별 `~/.config/cli-setup/wol-hosts.conf`(`chmod 600`)에 로컬 보관(`wol-wake --add <name> <mac> <broadcast_ip>` / `wol-wake <name>`).
+- **OpenCode Go 프록시 (`agy-companion` + `agy-go` on WSL)**:
+  - `platforms/wsl/scripts/85-agy-companion.sh`가 `Jacksunwei/agy-companion` 공식 GitHub Releases(`linux-x64` / `linux-arm64`, Node.js 불필요)를 `~/.local/bin/agy-companion`에 설치하고, `~/.config/agy-companion/config.json`에 `providers.opencode_go`를 안전 병합, `systemd --user`(`127.0.0.1:24141` + `linger`) 자동 실행 구성.
+  - 기존 Google 구독용 `agy`와 완전히 분리된 `~/.gemini/antigravity-cli/opencode-go.json`(`ocgo--deepseek-v4.1-flash~emax`, `ocgo--glm-5.3~emax`) 및 Bash/Nushell 공통 실행기 `~/.local/bin/agy-go` 제공. OpenCode API 키는 `bash install.sh --add opencode`(숨김 입력, 셸 히스토리 미저장)로 기기별 `~/.config/agy-companion/auth/opencode-go.json`(`chmod 600`)에 로컬 보관. *(2026-12-29 WSL arm64에서 `agy-companion 1.1.0` + `deepseek-v4.1-flash-max` / `glm-5.3-max` 추론 토큰 응답 실측 검증 완료)*

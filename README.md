@@ -18,7 +18,7 @@
 | :--- | :--- | :--- | :--- |
 | **`ubuntu`** | Ubuntu 26.04.1 LTS / `amd64` | **15/15 통과** *(2026-12-12)* | `flutter doctor` 전 항목(Linux/Web/Android) + `korean-input` + 선택 모듈 `wol`, `ssh`(미검증) |
 | **`cortex`** | Ubuntu 26.04.1 LTS / `arm64` | **13/13 통과** *(2026-12-14)* | `chatgpt` 제외, `flutter`·`zoxide`·`yazi`·`nushell` 동적(`glibc`) ARM64 `override` + `ldd` 자동 검증 |
-| **`wsl`** | Ubuntu 26.04.1 LTS / `arm64` | **18/18 구성** *(2026-12-25)* | `chatgpt` 제외, `ssh` + `wsl-network` + `ntfy-server` + `zellij-ntfy` + `wol`(송신) `append`, `amd64`/`arm64` 동적 감지 |
+| **`wsl`** | Ubuntu 26.04.1 LTS / `arm64` | **19/19 통과** *(2026-12-29)* | `chatgpt` 제외, `ssh` + `wsl-network` + `ntfy-server` + `zellij-ntfy` + `wol` + `agy-companion`(`agy-go`) `append`, `amd64`/`arm64` 동적 감지 |
 
 자세한 버전 기록은 [docs/compatibility.md](docs/compatibility.md)를 참고하세요.
 
@@ -63,7 +63,9 @@ cli-setup/
 ├── verify.sh               # 설치 결과·동적 링크·버전 검증 (--markdown 지원)
 ├── lib/
 │   ├── core.sh             # 플랫폼/아키텍처 감지, GitHub Releases, 동적 링크 검사, 백업, 버전 기록
-│   └── resolver.sh         # Common + Platform 사전 병합 엔진
+│   ├── resolver.sh         # Common + Platform 사전 병합 엔진
+│   ├── local_config.sh     # --add 대화형 로컬 민감정보 등록 (셸 히스토리/Git 미저장)
+│   └── updater.sh          # update 최신 버전 병렬 점검 및 업데이트 대상 선별 업그레이드
 ├── common/                 # [.dtsi] 모든 플랫폼 공통 정의
 │   ├── packages/
 │   │   ├── tools.conf      # 공통 도구 목록 (설치 순서 및 검증 명령)
@@ -91,7 +93,7 @@ cli-setup/
 ├── platforms/              # [.dts] 플랫폼별 Override (요약: platforms/README.md)
 │   ├── README.md           # 플랫폼별 정책 비교표 및 Override 가이드
 │   ├── ubuntu/             # PC Ubuntu Override (70-korean-input.sh, optional 80-wol.sh)
-│   ├── wsl/                # WSL Override (chatgpt disable, wsl-network, ntfy-server, zellij-ntfy, Zellij Web config.kdl)
+│   ├── wsl/                # WSL Override (chatgpt disable, ssh, wsl-network, ntfy-server, zellij-ntfy, wol, agy-companion)
 │   └── cortex/             # Android Cortex ARM64 Override (상세: platforms/cortex/README.md)
 │       ├── README.md       # Cortex 동적 링크(LD_PRELOAD), bind mount, 키바인딩 운영 가이드
 │       ├── profile.conf    # chatgpt disable + flutter/zoxide/yazi/nushell override
@@ -137,7 +139,13 @@ atuin login -u <사용자명> && atuin sync   # 자체 서버는 ~/.config/atuin
 ### 자주 쓰는 명령
 
 ```bash
-# 특정 도구만 개별 설치 / 선택(optional) 모듈 설치 / 최신 버전으로 업그레이드
+# 업데이트 가능한 도구 확인 및 선별 업그레이드 (권장)
+bash install.sh update                # 전체 도구 최신 버전 확인 → 표 출력 → 업데이트 대상만 업그레이드
+bash install.sh update --check        # 업데이트 가능 목록만 조회 (변경 없음)
+bash install.sh update -y             # 확인 프롬프트 없이 업데이트 대상 자동 업그레이드
+bash install.sh update flutter        # 특정 도구만 확인 후 업그레이드
+
+# 특정 도구만 개별 설치 / 선택(optional) 모듈 설치 / 강제 업그레이드
 bash install.sh --only zellij
 bash install.sh --only wol            # Ubuntu 선택 모듈(Wake-on-LAN)만 실행
 bash install.sh --with wol            # 전체 기본 설치 + 선택 모듈(wol) 함께 실행
@@ -152,13 +160,19 @@ bash install.sh --platform wsl --plan
 # Zellij 자동 시작을 잠시 끄고 일반 Bash로 진입하고 싶을 때
 CLI_SETUP_NO_ZELLIJ=1 bash
 
-# WSL에서 원격 PC Wake-on-LAN 등록 및 전원 켜기 (MAC/IP는 ~/.config/cli-setup/wol-hosts.conf에 로컬 저장)
-wol-wake --add ubuntu <MAC주소> <브로드캐스트IP>
+# 민감정보·로컬 전용 설정 추가 (셸 히스토리에 남지 않는 대화형 숨김 입력, mode 600)
+bash install.sh --add list            # 등록 가능한 항목 및 설정 상태 확인
+bash install.sh --add opencode        # OpenCode Go API 키 등록 (agy-companion)
+bash install.sh --add zellij-ntfy     # ntfy URL/토큰 및 Zellij Web URL 등록
+bash install.sh --add wol             # 원격 PC MAC/브로드캐스트 IP 로컬 등록
+
+# WSL에서 원격 PC Wake-on-LAN 목록 조회 및 전원 켜기
 wol-wake --list
 wol-wake ubuntu
 
-# 설치 검증 및 호환성 문서용 Markdown 표 출력
+# 설치 검증, Bash/Nushell 양쪽 셸 동등성 검증 및 호환성 문서용 Markdown 표 출력
 bash verify.sh
+bash verify.sh --shells
 bash verify.sh --markdown
 ```
 
@@ -184,6 +198,7 @@ bash verify.sh --markdown
 | **`zellij`** | 공식 Pre-built GNU 바이너리 (`~/.local/bin/zellij`) | `unlock-first` + `locked` 모드, `scrollback_editor="hx"`, `zellij-smart` 자동 연결 *(WSL은 `dotfiles/zellij/config.kdl` 오버라이드로 Web 서버 `0.0.0.0:8082` + `attention` 추적 활성화)* |
 | **`korean-input`** | *(Ubuntu 전용 `append`)* APT `ibus-hangul` + `ko_KR.UTF-8` + GNOME `gsettings` | 영어 UI·홈 폴더 유지 + 한영키(오른쪽 Alt)/한자키(오른쪽 Ctrl) 매핑 |
 | **`wol`** | **Ubuntu (`optional`)**: `ethtool` + Netplan drop-in(`/etc/netplan/90-cli-setup-wol.yaml`) 수신 설정<br>**WSL (`append`)**: APT `wakeonlan` + `~/.local/bin/wol-wake` 송신 헬퍼 | Ubuntu는 재부팅 후에도 유지되는 WoL(`g`) 수신, WSL은 로컬 `~/.config/cli-setup/wol-hosts.conf`(Git 미포함)에 호스트를 등록해 원격 PC 전원 기동 |
+| **`agy-companion`** | *(WSL 전용 `append`)* 공식 GitHub Releases 프리빌드(`amd64`/`arm64`, Node 불필요) + `systemd --user` (`127.0.0.1:24141`) | OpenCode Go(`deepseek-v4.1-flash~emax`, `glm-5.3~emax`) 프록시 + Bash/Nushell 공통 `agy-go` 실행기 (기존 Google `agy`와 완전 분리, API 키는 `~/.config/agy-companion/auth/opencode-go.json` 로컬 보관) |
 | **`ssh`** | *(WSL `append` / Ubuntu `optional` 미검증)* APT `openssh-server` + `/etc/ssh/sshd_config.d/90-cli-setup.conf` | Ubuntu 24.04+/26.04+ `ssh.socket` 포트 자동 동기화 *(커스텀 포트는 `~/.config/cli-setup/ssh.env` 또는 `SSH_PORT`로 로컬 분리; Ubuntu는 직접 검증 후 기본 등록 예정)* |
 | **`wsl-network`** | *(WSL 전용 `append`)* Windows `%USERPROFILE%\.wslconfig` 안전 병합 | Mirrored Networking (`networkingMode=mirrored`, `dnsTunneling`, `autoProxy`, `hostAddressLoopback`) — Windows와 IP·포트 공유 |
 | **`ntfy-server`** | *(WSL 전용 `append`)* 공식 `ntfy` APT 저장소 + `/etc/ntfy/server.yml` + `systemd` | 자체 호스팅 푸시 서버 (`:2586`, `behind-proxy: true`, `auth-default-access: deny-all`, Android WebSocket 직접 푸시) |
@@ -210,10 +225,10 @@ bash verify.sh --markdown
 - [x] **4단계**: Helix(`hx`) 및 `runtime` 설치, 기본 에디터 통합
 - [x] **5단계**: Yazi, Skim, Zoxide, Atuin 설치 및 Bash/Nushell 공유 연동
 - [x] **6단계 (진행 중)**: Rust + Flutter 개발 환경 구축 완료 (Ubuntu `amd64` + Cortex `arm64`) / Python 개발 환경 확장 예정
-- [x] **7단계 (진행 중)**: Codex CLI 설치·검증 완료 / OpenCode 및 PC LLM 연결 예정
+- [x] **7단계**: Codex CLI + `agy-companion` OpenCode Go (`agy-go`: `deepseek-v4.1-flash~emax`, `glm-5.3~emax`) 설치·실측 검증 완료
 - [ ] **8단계**: FFmpeg 및 영상 편집 환경 확장
 - [ ] **9단계**: 3D 에셋 제작 환경
-- [x] **10단계**: Ubuntu 26.04(15/15) · Cortex 26.04 ARM64(13/13) · WSL 26.04 ARM64(16/16) 전 플랫폼 전체 설치·멱등성 검증 완료
+- [x] **10단계**: Ubuntu 26.04(15/15) · Cortex 26.04 ARM64(13/13) · WSL 26.04 ARM64(19/19) 전 플랫폼 전체 설치·멱등성 검증 완료
 
 ---
 

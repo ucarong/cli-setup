@@ -354,7 +354,11 @@ install_flutter_sdk_arm64() {
         log_info "[dry-run] Would run: flutter channel $FLUTTER_CHANNEL && flutter upgrade"
         return 0
       fi
-      "$FLUTTER_ROOT/bin/flutter" channel "$FLUTTER_CHANNEL"
+      local cur_branch
+      cur_branch="$(git -C "$FLUTTER_ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
+      if [[ "$cur_branch" != "$FLUTTER_CHANNEL" ]]; then
+        "$FLUTTER_ROOT/bin/flutter" channel "$FLUTTER_CHANNEL"
+      fi
       "$FLUTTER_ROOT/bin/flutter" upgrade
     else
       log_ok "Flutter SDK already installed at $FLUTTER_ROOT (use --upgrade to update)"

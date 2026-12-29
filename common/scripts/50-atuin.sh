@@ -55,9 +55,21 @@ generate_atuin_hooks() {
 
   mkdir -p "$HOME/.atuin"
   if command -v atuin >/dev/null 2>&1; then
-    # Bind Ctrl+R without overriding up-arrow in Nushell
-    atuin init nu --disable-up-arrow > "$HOME/.atuin/init.nu"
-    log_ok "Generated Nushell hook: $HOME/.atuin/init.nu"
+    # Match Bash behavior: bind both Ctrl+R and Up-arrow in Nushell.
+    # Also ensure distinct keybinding names so Nushell 0.115+ deduplication
+    # never drops Ctrl+R when both Ctrl+R and Up-arrow are enabled.
+    local tmp_init
+    tmp_init="$(mktemp)"
+    atuin init nu | awk '
+      /^[[:space:]]*name:[[:space:]]*"?atuin"?[[:space:]]*$/ {
+        n++
+        if (n == 1) { sub(/name:[[:space:]]*"?atuin"?/, "name: atuin_ctrl_r") }
+        else if (n == 2) { sub(/name:[[:space:]]*"?atuin"?/, "name: atuin_up") }
+      }
+      { print }
+    ' > "$tmp_init"
+    mv "$tmp_init" "$HOME/.atuin/init.nu"
+    log_ok "Generated Nushell hook: $HOME/.atuin/init.nu (Ctrl+R + Up-arrow)"
   fi
 }
 

@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# platforms/wsl/dotfiles/agy-companion/agy-go
+# Managed by cli-setup - Launch Antigravity CLI (agy) against local
+# agy-companion OpenCode Go proxy without affecting standard 'agy' settings.
+# Works identically in Bash and Nushell.
+# ==============================================================================
+
+set -euo pipefail
+
+export EDITOR="${EDITOR:-hx}"
+export VISUAL="${VISUAL:-hx}"
+export GEMINI_API_KEY="local-proxy"
+export GOOGLE_GEMINI_BASE_URL="http://127.0.0.1:24141"
+
+if command -v systemctl >/dev/null 2>&1; then
+  systemctl --user start agy-companion.service 2>/dev/null || true
+fi
+
+for _ in $(seq 1 30); do
+  if curl -fsS http://127.0.0.1:24141/health >/dev/null 2>&1; then
+    exec agy --settings "$HOME/.gemini/antigravity-cli/opencode-go.json" "$@"
+  fi
+  sleep 0.5
+done
+
+echo "Error: agy-companion proxy is not ready on http://127.0.0.1:24141" >&2
+echo "Inspect: systemctl --user status agy-companion.service && agy-companion doctor" >&2
+exit 1

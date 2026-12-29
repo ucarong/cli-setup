@@ -36,6 +36,12 @@ main() {
   if [[ "${#pkgs[@]}" -gt 0 ]]; then
     if command -v apt-get >/dev/null 2>&1; then
       apt_install "${pkgs[@]}"
+      if [[ "$CLI_SETUP_UPGRADE" == "1" ]]; then
+        log_info "Upgrading available APT packages..."
+        run_as_root env DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
+          -o Dpkg::Options::="--force-confdef" \
+          -o Dpkg::Options::="--force-confold"
+      fi
     else
       log_warn "apt-get not found; skipping APT package installation."
     fi

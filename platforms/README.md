@@ -8,7 +8,7 @@
 - **[`ubuntu/`](ubuntu/profile.conf)**: PC Ubuntu Desktop / Server (`amd64`)
   - 공통 도구 전체 상속 + `korean-input`(`append`) + `wol`(`optional`) + `ssh`(`optional`, 미검증 — 직접 검증 후 기본 등록 예정)
 - **[`wsl/`](wsl/profile.conf)**: Windows Subsystem for Linux (`amd64` / `arm64` 동적 감지)
-  - `chatgpt` 제외(`disable`), `ssh` + `wsl-network` + `ntfy-server` + `zellij-ntfy` + `wol`(송신) `append`, `dotfiles/zellij/config.kdl` 오버라이드, 나머지 공통 도구 상속
+  - `chatgpt` 제외(`disable`), `ssh` + `wsl-network` + `ntfy-server` + `zellij-ntfy` + `wol` + `agy-companion`(`agy-go`) `append`, `dotfiles/zellij/config.kdl` 오버라이드, 나머지 공통 도구 상속
 - **[`cortex/`](cortex/README.md)**: Android Cortex Terminal (Ubuntu 26.04 `arm64`)
   - `chatgpt` 제외(`disable`), `flutter`·`zoxide`·`yazi`·`nushell` 동적 링크(`glibc`) ARM64 `override`
   - 자세한 Cortex 운영 사항은 [cortex/README.md](cortex/README.md) 참고
@@ -39,6 +39,7 @@
 | `wsl-network` | - | **`append`** (`.wslconfig` mirrored) | - |
 | `ntfy-server` | - | **`append`** (공식 APT `:2586` `deny-all`) | - |
 | `zellij-ntfy` | - | **`append`** (Rust 양방향 브리지 + `systemd --user`) | - |
+| `agy-companion` | - | **`append`** (OpenCode Go 프록시 + `agy-go`) | - |
 
 ---
 

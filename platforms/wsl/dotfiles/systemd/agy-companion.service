@@ -1,0 +1,13 @@
+[Unit]
+Description=Antigravity Companion Proxy (OpenCode Go)
+After=network.target
+
+[Service]
+Type=simple
+Environment="PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin"
+ExecStart=%h/.local/bin/agy-companion serve --port 24141
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

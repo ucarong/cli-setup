@@ -16,15 +16,27 @@ export CLI_SETUP_RUN_TIMESTAMP="${CLI_SETUP_RUN_TIMESTAMP:-$(date +%Y%m%d-%H%M%S
 source "$CLI_SETUP_ROOT/lib/core.sh"
 # shellcheck source=lib/resolver.sh
 source "$CLI_SETUP_ROOT/lib/resolver.sh"
+# shellcheck source=lib/local_config.sh
+source "$CLI_SETUP_ROOT/lib/local_config.sh"
+# shellcheck source=lib/updater.sh
+source "$CLI_SETUP_ROOT/lib/updater.sh"
 
 usage() {
   cat <<'EOF'
-Usage: bash install.sh [OPTIONS]
+Usage: bash install.sh [COMMAND | OPTIONS]
+
+Commands:
+  update [tool...]    Check upstream versions for installed tools, show status
+                      table, and upgrade only outdated tools
+                      (options: --check for read-only, -y/--yes for auto-apply)
 
 Options:
   --platform <name>   Override auto-detected platform (ubuntu | wsl | cortex)
   --only <tool>       Run only a single tool (e.g., --only gh, --only wol)
   --with <tool>       Include an optional platform tool (repeatable, e.g., --with wol)
+  --add [target]      Securely add local-only secrets/config interactively
+                      (no shell history; targets: list, opencode, zellij-ntfy, wol)
+  --check-updates     Shorthand for: bash install.sh update --check
   --plan, --dry-run   Preview resolved Common + Platform plan without changes
   --upgrade           Re-run installers to upgrade tools to latest stable
   --force             Force reinstall even if already installed
@@ -34,8 +46,11 @@ Options:
 Examples:
   bash install.sh --plan
   bash install.sh
-  bash install.sh --with wol
-  bash install.sh --only wol
+  bash install.sh update
+  bash install.sh update --check
+  bash install.sh update flutter
+  bash install.sh --add list
+  bash install.sh --add opencode
   bash install.sh --only agy --upgrade
   bash install.sh --platform cortex --plan
 EOF
@@ -44,48 +59,43 @@ EOF
 print_next_steps() {
   local platform="$1"
   local log_file="$2"
-  shift 2
+  local only_tool="${3:-}"
+  shift 3
   local -a executed_tools=("$@")
-  local -a steps=()
+  local -a pending=()
+  local -a notes=()
 
-  steps+=("source ~/.bashrc   # Apply updated PATH and shell integration to current shell")
-
+  # --- 1. Pending logins & local-only configurations (shown ONLY if not yet configured) ---
   if _contains_in_array "gh" ${executed_tools[@]+"${executed_tools[@]}"} \
     || command -v gh >/dev/null 2>&1; then
     if command -v gh >/dev/null 2>&1 && ! gh auth status >/dev/null 2>&1; then
-      steps+=("gh auth login                         # Authenticate GitHub CLI (also avoids GitHub API rate limits)")
+      pending+=("gh auth login                     # Authenticate GitHub CLI (avoids API rate limits)")
     fi
   fi
 
   if _contains_in_array "agy" ${executed_tools[@]+"${executed_tools[@]}"} \
-    || { command -v agy >/dev/null 2>&1 && [[ ! -d "$HOME/.gemini/antigravity-cli" ]]; }; then
-    steps+=("agy                                   # Launch Antigravity CLI and complete first-time login if needed")
+    || command -v agy >/dev/null 2>&1; then
+    if [[ ! -d "$HOME/.gemini/antigravity-cli" ]]; then
+      pending+=("agy                               # Complete first-time Antigravity CLI login")
+    fi
   fi
 
   if _contains_in_array "codex" ${executed_tools[@]+"${executed_tools[@]}"} \
     || command -v codex >/dev/null 2>&1; then
     if [[ ! -f "$HOME/.codex/auth.json" ]]; then
-      steps+=("codex login                           # Authenticate OpenAI Codex CLI (SSH: 'codex login --device-auth')")
+      pending+=("codex login                       # Authenticate Codex CLI (SSH: 'codex login --device-auth')")
     fi
   fi
 
   if _contains_in_array "atuin" ${executed_tools[@]+"${executed_tools[@]}"} \
     || command -v atuin >/dev/null 2>&1; then
-    steps+=("atuin login -u <user> && atuin sync   # Sync history with Atuin server (optional: 'atuin import auto'; self-hosted: set sync_address in ~/.config/atuin/config.toml)")
+    if [[ ! -f "$HOME/.local/share/atuin/session" && ! -f "$HOME/.local/share/atuin/key" ]]; then
+      pending+=("atuin login -u <user> && atuin sync   # Sync shell history (optional: 'atuin import auto')")
+    fi
   fi
 
-  if _contains_in_array "flutter" ${executed_tools[@]+"${executed_tools[@]}"}; then
-    steps+=("flutter doctor                        # Verify Flutter SDK, Android, Web (Chrome), and Linux toolchains")
-  fi
-
-  if [[ "$platform" == "ubuntu" ]] \
-    && _contains_in_array "korean-input" ${executed_tools[@]+"${executed_tools[@]}"}; then
-    steps+=("Log out & log back in (or reboot) once if Hangul key does not trigger immediately in desktop session")
-  fi
-
-  if [[ "$platform" == "wsl" ]] \
-    && _contains_in_array "ssh" ${executed_tools[@]+"${executed_tools[@]}"}; then
-    steps+=("Allow your SSH TCP port in Windows Hyper-V Firewall (New-NetFirewallHyperVRule) & router port forwarding for external access")
+  if [[ "$platform" == "ubuntu" && "$only_tool" == "korean-input" ]]; then
+    pending+=("Log out & log back in once if Hangul key does not trigger immediately in desktop session")
   fi
 
   if [[ "$platform" == "wsl" ]] \
@@ -95,43 +105,89 @@ print_next_steps() {
       wsl_net_mode="$(wslinfo --networking-mode 2>/dev/null | tr -d '\r\n' || true)"
     fi
     if [[ "$wsl_net_mode" != "mirrored" ]]; then
-      steps+=("wsl --shutdown                        # Run in Windows PowerShell/CMD once, then reopen WSL to activate mirrored networking")
+      pending+=("wsl --shutdown                    # Run in Windows PowerShell once to activate mirrored networking")
     fi
   fi
 
   if [[ "$platform" == "wsl" ]] \
     && _contains_in_array "zellij" ${executed_tools[@]+"${executed_tools[@]}"}; then
-    steps+=("zellij web --create-token             # Create a login token for Zellij Web (:8082; allow TCP 8082 in Windows Hyper-V firewall & enable WebSocket on reverse proxy)")
+    local z_tokens=""
+    if command -v zellij >/dev/null 2>&1; then
+      z_tokens="$(zellij web --list-tokens 2>/dev/null || true)"
+    fi
+    if [[ -z "$z_tokens" ]] || printf '%s' "$z_tokens" | grep -qi 'no tokens'; then
+      pending+=("zellij web --create-token         # Create Zellij Web login token (:8082)")
+    fi
   fi
 
   if [[ "$platform" == "wsl" ]] \
     && _contains_in_array "ntfy-server" ${executed_tools[@]+"${executed_tools[@]}"}; then
-    steps+=("sudo ntfy user add --role=admin <user> && sudo ntfy token add <user>  # Create self-hosted ntfy account/token (:2586; allow TCP 2586 in Hyper-V firewall & proxy WebSocket)")
+    if ! grep -Fq "NTFY_TOKEN=" "$HOME/.config/cli-setup/zellij-ntfy.env" 2>/dev/null; then
+      pending+=("sudo ntfy user add --role=admin <user> && sudo ntfy token add <user>  # Create ntfy account & token (:2586)")
+    fi
   fi
 
   if [[ "$platform" == "wsl" ]] \
     && _contains_in_array "zellij-ntfy" ${executed_tools[@]+"${executed_tools[@]}"}; then
-    if [[ ! -f "$HOME/.config/cli-setup/zellij-ntfy.env" ]]; then
-      steps+=("Create ~/.config/cli-setup/zellij-ntfy.env (NTFY_BASE_URL, NTFY_URL=http://127.0.0.1:2586/zellij, NTFY_TOKEN, ZELLIJ_WEB_URL) & restart zellij-ntfy.service")
-    elif ! grep -Fq "NTFY_TOKEN=" "$HOME/.config/cli-setup/zellij-ntfy.env" 2>/dev/null; then
-      steps+=("Switch ~/.config/cli-setup/zellij-ntfy.env to local ntfy (NTFY_URL=http://127.0.0.1:2586/zellij + NTFY_TOKEN + NTFY_BASE_URL) & restart zellij-ntfy.service for Markdown + two-way reply")
+    if [[ ! -f "$HOME/.config/cli-setup/zellij-ntfy.env" ]] \
+      || ! grep -Fq "NTFY_TOKEN=" "$HOME/.config/cli-setup/zellij-ntfy.env" 2>/dev/null; then
+      pending+=("bash install.sh --add zellij-ntfy # Register ntfy URL/token & Zellij Web URL (hidden prompt)")
     fi
   fi
 
   if [[ "$platform" == "wsl" ]] \
     && _contains_in_array "wol" ${executed_tools[@]+"${executed_tools[@]}"}; then
-    if [[ ! -f "$HOME/.config/cli-setup/wol-hosts.conf" ]]; then
-      steps+=("wol-wake --add <name> <mac> <broadcast_ip>  # Register a LAN PC locally (never committed to Git), then wake with: wol-wake <name>")
+    if [[ ! -f "$HOME/.config/cli-setup/wol-hosts.conf" ]] \
+      || ! grep -Eqv '^[[:space:]]*(#|$)' "$HOME/.config/cli-setup/wol-hosts.conf" 2>/dev/null; then
+      pending+=("bash install.sh --add wol         # Register a LAN PC (MAC/broadcast IP) locally without history")
     fi
   fi
 
-  log_section "Next Steps (Manual Follow-up)"
-  local idx=1
-  local item
-  for item in "${steps[@]}"; do
-    printf "  %d. %s\n" "$idx" "$item"
-    idx=$((idx + 1))
-  done
+  if [[ "$platform" == "wsl" ]] \
+    && _contains_in_array "agy-companion" ${executed_tools[@]+"${executed_tools[@]}"}; then
+    if [[ ! -f "$HOME/.config/agy-companion/auth/opencode-go.json" ]]; then
+      pending+=("bash install.sh --add opencode    # Register OpenCode Go API key (hidden prompt, mode 600)")
+    fi
+  fi
+
+  # Compact contextual notes (only when explicitly installing network-facing modules)
+  if [[ "$platform" == "wsl" ]]; then
+    case "$only_tool" in
+      ssh|zellij|ntfy-server)
+        notes+=("Windows external access: allow TCP port in Hyper-V Firewall (New-NetFirewallHyperVRule) & enable WebSocket on reverse proxy.")
+        ;;
+    esac
+  fi
+
+  log_section "Next Steps"
+
+  printf "  Pending Setup:\n"
+  if [[ "${#pending[@]}" -eq 0 ]]; then
+    printf "    %b[OK]%b All logins and local configs are already configured.\n" "${_C_GREEN}" "${_C_RESET}"
+  else
+    local idx=1
+    local item
+    for item in "${pending[@]}"; do
+      printf "    %d. %s\n" "$idx" "$item"
+      idx=$((idx + 1))
+    done
+  fi
+
+  printf "\n  Quick Commands:\n"
+  printf "    %-32s %s\n" "source ~/.bashrc" "Apply updated PATH & shell integration"
+  printf "    %-32s %s\n" "bash install.sh update" "Check & upgrade outdated tools"
+  printf "    %-32s %s\n" "bash install.sh --add list" "Manage local API keys / tokens / WoL hosts"
+  if [[ "$only_tool" == "flutter" ]]; then
+    printf "    %-32s %s\n" "flutter doctor" "Verify Flutter SDK, Web & Linux toolchains"
+  fi
+
+  if [[ "${#notes[@]}" -gt 0 ]]; then
+    printf "\n  Notes:\n"
+    local note
+    for note in "${notes[@]}"; do
+      printf "    - %s\n" "$note"
+    done
+  fi
 
   if [[ -n "$log_file" ]]; then
     printf "\n  Log file : %s\n" "$log_file"
@@ -237,19 +293,42 @@ run_install_pipeline() {
 
   printf "\n"
   log_ok "cli-setup completed for platform '$platform'."
-  print_next_steps "$platform" "$log_file" ${run_list[@]+"${run_list[@]}"}
+  print_next_steps "$platform" "$log_file" "$only_tool" ${run_list[@]+"${run_list[@]}"}
 }
 
 main() {
   local orig_args="$*"
   local platform_override=""
   local only_tool=""
+  local add_mode=0
+  local add_target=""
+  local update_mode=0
+  local update_check_only=0
+  local update_auto_yes=0
+  local -a update_targets=()
   local -a with_tools=()
   local plan_only=0
   local skip_verify=0
 
   while [[ "$#" -gt 0 ]]; do
     case "$1" in
+      update|--update)
+        update_mode=1
+        shift
+        ;;
+      --check-updates)
+        update_mode=1
+        update_check_only=1
+        shift
+        ;;
+      --check)
+        update_check_only=1
+        shift
+        ;;
+      -y|--yes)
+        update_auto_yes=1
+        shift
+        ;;
       --platform)
         [[ "$#" -ge 2 ]] || die "--platform requires a value (ubuntu | wsl | cortex)"
         platform_override="$2"
@@ -277,6 +356,21 @@ main() {
         with_tools+=("${1#*=}")
         shift
         ;;
+      --add)
+        add_mode=1
+        if [[ "$#" -ge 2 && "$2" != -* ]]; then
+          add_target="$2"
+          shift 2
+        else
+          add_target="list"
+          shift
+        fi
+        ;;
+      --add=*)
+        add_mode=1
+        add_target="${1#*=}"
+        shift
+        ;;
       --plan|--dry-run)
         plan_only=1
         export CLI_SETUP_DRY_RUN=1
@@ -299,10 +393,20 @@ main() {
         exit 0
         ;;
       *)
-        die "Unknown option: $1 (use --help for usage)"
+        if [[ "$update_mode" == "1" && "$1" != -* ]]; then
+          update_targets+=("$1")
+          shift
+        else
+          die "Unknown option: $1 (use --help for usage)"
+        fi
         ;;
     esac
   done
+
+  if [[ "$add_mode" == "1" ]]; then
+    run_add_local_config "$add_target"
+    exit 0
+  fi
 
   if [[ -n "$platform_override" ]]; then
     export CLI_SETUP_PLATFORM="$platform_override"
@@ -311,6 +415,14 @@ main() {
   local platform
   platform="$(detect_platform)"
   export CLI_SETUP_PLATFORM="$platform"
+
+  if [[ "$update_mode" == "1" ]]; then
+    if [[ -n "$only_tool" ]]; then
+      update_targets+=("$only_tool")
+    fi
+    run_update_workflow "$platform" "$update_check_only" "$update_auto_yes" ${update_targets[@]+"${update_targets[@]}"}
+    exit 0
+  fi
 
   if [[ "$plan_only" == "1" ]]; then
     resolve_plan "$platform"
