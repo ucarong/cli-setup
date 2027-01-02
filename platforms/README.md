@@ -23,6 +23,7 @@
 | `gh` | `inherit` | `inherit` | `inherit` |
 | `agy` | `inherit` | `inherit` | `inherit` |
 | `codex` | `inherit` | `inherit` | `inherit` |
+| `claude` | `inherit` | `inherit` | `inherit` |
 | `opencode` | `inherit` | `inherit` | `inherit` |
 | `chatgpt` | `inherit` | **`disable`** | **`disable`** |
 | `rust` | `inherit` | `inherit` | `inherit` |

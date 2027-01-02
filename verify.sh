@@ -34,7 +34,7 @@ verify_shells_parity() {
 
   log_section "Verifying Bash & Nushell Parity ($platform / $arch)"
 
-  local -a cmds=(gh agy codex opencode rustc cargo flutter hx zoxide sk yazi atuin nu zellij zellij-smart)
+  local -a cmds=(gh agy codex claude opencode rustc cargo flutter hx zoxide sk yazi atuin nu zellij zellij-smart)
   if [[ "$platform" == "wsl" ]]; then
     cmds+=(wol-wake zellij-ntfy)
   fi

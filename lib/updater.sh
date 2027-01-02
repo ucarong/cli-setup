@@ -223,6 +223,28 @@ _upd_check_one_tool() {
       command -v codex >/dev/null 2>&1 && inst="$(codex --version 2>/dev/null | awk '{print $2}')"
       result="$(_upd_check_github_tool codex "$inst" "openai/codex")"
       ;;
+    claude)
+      if command -v claude >/dev/null 2>&1; then
+        local inst="" latest=""
+        inst="$(claude --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | sed -n '1p' || true)"
+        if command -v curl >/dev/null 2>&1; then
+          latest="$(curl -fsSL --connect-timeout 5 --max-time 10 \
+            "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/latest" 2>/dev/null \
+            | tr -d '\r\n' | grep -oE '^[0-9]+\.[0-9]+\.[0-9]+$' || true)"
+        fi
+        if [[ -n "$latest" && -n "$inst" ]]; then
+          if [[ "$inst" == "$latest" ]]; then
+            result="ok|$inst|$latest"
+          else
+            result="outdated|$inst|$latest"
+          fi
+        else
+          result="self|${inst:-installed}|self-managed"
+        fi
+      else
+        result="missing|-|-"
+      fi
+      ;;
     chatgpt)
       result="$(_upd_check_apt_pkg chatgpt)"
       ;;

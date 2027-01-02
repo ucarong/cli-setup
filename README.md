@@ -18,7 +18,7 @@
 | :--- | :--- | :--- | :--- |
 | **`ubuntu`** | Ubuntu 26.04.1 LTS / `amd64` | **15/15 통과** *(2026-12-12)* | `flutter doctor` 전 항목(Linux/Web/Android) + `korean-input` + 선택 모듈 `wol`, `ssh`(미검증) |
 | **`cortex`** | Ubuntu 26.04.1 LTS / `arm64` | **13/13 통과** *(2026-12-14)* | `chatgpt` 제외, `flutter`·`zoxide`·`yazi`·`nushell` 동적(`glibc`) ARM64 `override` + `ldd` 자동 검증 |
-| **`wsl`** | Ubuntu 26.04.1 LTS / `arm64` | **19/19 통과** *(2026-12-29)* | `chatgpt` 제외, `opencode` 공통 상속 + `ssh`/`wsl-network`/`ntfy-server`/`zellij-ntfy`/`wol` `append`, `amd64`/`arm64` 동적 감지 |
+| **`wsl`** | Ubuntu 26.04.1 LTS / `arm64` | **20/20 통과** *(2027-01-01)* | `chatgpt` 제외, `claude`/`opencode` 공통 상속 + `ssh`/`wsl-network`/`ntfy-server`/`zellij-ntfy`/`wol` `append`, `amd64`/`arm64` 동적 감지 |
 
 자세한 버전 기록은 [docs/compatibility.md](docs/compatibility.md)를 참고하세요.
 
@@ -75,6 +75,7 @@ cli-setup/
 │   │   ├── 10-gh.sh        # GitHub CLI (gh) - 공식 APT 저장소
 │   │   ├── 15-agy.sh       # Google Antigravity CLI (agy) - 공식 스크립트 + Ubuntu AppArmor 프로파일
 │   │   ├── 16-codex.sh     # OpenAI Codex CLI (codex) - 공식 독립 스크립트 + Ubuntu AppArmor 프로파일
+│   │   ├── 17-claude.sh    # Anthropic Claude Code CLI (claude) - 공식 네이티브 설치 스크립트 (전 플랫폼 공통)
 │   │   ├── 18-opencode.sh  # OpenCode CLI (opencode v2) - 공식 독립 설치 스크립트 (전 플랫폼 공통)
 │   │   ├── 17-chatgpt.sh   # ChatGPT Desktop GUI - 공식 .deb (WSL/Cortex 제외)
 │   │   ├── 20-rust.sh      # Rust (rustup, rustc, cargo) + build-essential
@@ -187,6 +188,7 @@ bash verify.sh --markdown
 | **`gh`** | GitHub 공식 APT 저장소 (`amd64`/`arm64`) | 최신 안정 버전 (`GH_VERSION` 롤백 지원) |
 | **`agy`** | 공식 설치 스크립트 (`~/.local/bin/agy`) | `~/.local/bin` `PATH` 자동 등록, Ubuntu 24.04+/26.04+ AppArmor `userns` 프로파일 자동 관리 |
 | **`codex`** | OpenAI 공식 독립 설치 스크립트 (`~/.local/bin/codex`) | Node.js 불필요 (`amd64`/`arm64`), Ubuntu AppArmor `userns` 프로파일 자동 관리 |
+| **`claude`** | Anthropic 공식 네이티브 설치 스크립트 (`https://claude.ai/install.sh`) | `~/.local/bin/claude` (Node.js 불필요, `amd64`/`arm64` 전 플랫폼 공통), 인증은 `claude` 최초 실행 시 `~/.claude/.credentials.json` 로컬 보관 |
 | **`opencode`** | 공식 v2 독립 설치 스크립트 (`https://opencode.ai/v2/install`, `--no-modify-path`) | `~/.opencode/bin/opencode` (`amd64`/`arm64`, 전 플랫폼 공통), Bash/Nushell `PATH` 자동 등록, 인증은 `opencode auth login` 또는 `/connect`로 로컬 보관 |
 | **`chatgpt`** | OpenAI 공식 Linux `.deb` (자동 APT 저장소 등록) | ChatGPT Desktop GUI *(WSL/Cortex에서는 `disable`)* |
 | **`rust`** | 공식 `rustup` (`https://sh.rustup.rs`) + `build-essential` | 최신 `stable` 툴체인 (`rustc`, `cargo`, `rustfmt`, `clippy`) |
@@ -226,7 +228,7 @@ bash verify.sh --markdown
 - [x] **4단계**: Helix(`hx`) 및 `runtime` 설치, 기본 에디터 통합
 - [x] **5단계**: Yazi, Skim, Zoxide, Atuin 설치 및 Bash/Nushell 공유 연동
 - [x] **6단계 (진행 중)**: Rust + Flutter 개발 환경 구축 완료 (Ubuntu `amd64` + Cortex `arm64`) / Python 개발 환경 확장 예정
-- [x] **7단계**: Codex CLI + OpenCode CLI (`opencode` v2) 구성 완료
+- [x] **7단계**: Codex CLI + Claude Code CLI (`claude`) + OpenCode CLI (`opencode` v2) 공통 구성 완료
 - [ ] **8단계**: FFmpeg 및 영상 편집 환경 확장
 - [ ] **9단계**: 3D 에셋 제작 환경
 - [x] **10단계**: Ubuntu 26.04(15/15) · Cortex 26.04 ARM64(13/13) · WSL 26.04 ARM64(19/19) 전 플랫폼 전체 설치·멱등성 검증 완료

@@ -87,6 +87,13 @@ print_next_steps() {
     fi
   fi
 
+  if _contains_in_array "claude" ${executed_tools[@]+"${executed_tools[@]}"} \
+    || command -v claude >/dev/null 2>&1; then
+    if [[ ! -f "$HOME/.claude/.credentials.json" && ! -f "$HOME/.claude.json" ]]; then
+      pending+=("claude                            # Launch Claude Code CLI and complete first-time login")
+    fi
+  fi
+
   if _contains_in_array "atuin" ${executed_tools[@]+"${executed_tools[@]}"} \
     || command -v atuin >/dev/null 2>&1; then
     if [[ ! -f "$HOME/.local/share/atuin/session" && ! -f "$HOME/.local/share/atuin/key" ]]; then

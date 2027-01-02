@@ -27,6 +27,8 @@ secrets.*
 # --- Agent & CLI private state / histories ---
 .gemini/
 .codex/
+.claude/
+.claude.json
 .opencode/
 *history*
 *.db

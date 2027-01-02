@@ -82,10 +82,13 @@ agy
 # 4) OpenAI Codex CLI 로그인 (SSH 환경에서는 --device-auth)
 codex login
 
-# 5) Atuin 히스토리 동기화 (자체 서버는 ~/.config/atuin/config.toml의 sync_address 설정)
+# 5) Claude Code CLI 실행 및 로그인
+claude
+
+# 6) Atuin 히스토리 동기화 (자체 서버는 ~/.config/atuin/config.toml의 sync_address 설정)
 atuin login -u <사용자명> && atuin sync
 
-# 6) (WSL) 민감정보·로컬 전용 설정 추가 (숨김 입력, 셸 히스토리/Git 미저장)
+# 7) (WSL) 민감정보·로컬 전용 설정 추가 (숨김 입력, 셸 히스토리/Git 미저장)
 bash install.sh --add opencode        # OpenCode CLI 인증 (opencode auth login)
 bash install.sh --add zellij-ntfy     # ntfy URL/토큰 및 Zellij Web URL 등록
 bash install.sh --add wol             # 원격 PC Wake-on-LAN MAC/브로드캐스트 IP 등록
